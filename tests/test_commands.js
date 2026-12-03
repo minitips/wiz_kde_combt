@@ -1,0 +1,154 @@
+// contents/code/Commands.js の単体試験。Plasma が無くても動く(node tests/test_commands.js)
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { execFileSync } = require("node:child_process");
+
+// QML 専用の .pragma 行は node では読めないので外してから読み込む。
+// 関数はすべてトップレベルにあるので、実行した文脈のオブジェクトがそのままCommandsになる
+const here = __dirname;
+const source = fs.readFileSync(path.join(here, "..", "contents", "code", "Commands.js"), "utf8")
+    .replace(/^\.pragma\s+library\s*$/m, "");
+const Commands = vm.createContext({});
+vm.runInContext(source, Commands);
+
+let passed = 0;
+function test(name, body) {
+    try {
+        body();
+        passed++;
+        console.log("PASS " + name);
+    } catch (e) {
+        console.log("FAIL " + name + "\n     " + (e && e.message ? e.message : e));
+        process.exitCode = 1;
+    }
+}
+
+// 文字列を /bin/sh -c に渡したときの出力(末尾の改行を除く)
+function shRun(text) {
+    return execFileSync("/bin/sh", ["-c", text], { encoding: "utf8" }).replace(/\n$/, "");
+}
+
+test("parseButtons: 既定値(main.xml)が読める", () => {
+    // 既定値はXMLの中にあるので、エスケープを戻してから確かめる
+    const xml = fs.readFileSync(path.join(here, "..", "contents", "config", "main.xml"), "utf8");
+    const m = xml.match(/<entry name="buttons"[^>]*>[\s\S]*?<default>([\s\S]*?)<\/default>/);
+    assert.ok(m, "main.xml に buttons の既定値がある");
+    const json = m[1].replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    const parsed = Commands.parseButtons(json);
+    assert.equal(parsed.error, "");
+    assert.ok(parsed.buttons.length >= 1);
+    for (const b of parsed.buttons) {
+        assert.ok(Commands.isRunnable(b), "既定のボタンはすべて実行できる: " + JSON.stringify(b));
+        assert.notEqual(Commands.buttonTitle(b), "");
+    }
+    assert.equal(parsed.buttons.find((b) => b.label === "Dolphin").command, "dolphin &");
+    // 保存形式は既定値と同じ(何も変更していないのに「変更あり」とならないようにする)
+    assert.equal(Commands.serializeButtons(parsed.buttons), json);
+});
+
+test("parseButtons: 各ボタンは label / command を持つ", () => {
+    const parsed = Commands.parseButtons('[{"label":"A","command":"echo a"},{"label":"B","command":"echo b"}]');
+    assert.equal(parsed.error, "");
+    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)),
+        [{ label: "A", command: "echo a" }, { label: "B", command: "echo b" }]);
+});
+
+test("parseButtons: 旧設定の icon キーは読み飛ばす", () => {
+    const parsed = Commands.parseButtons('[{"label":"A","icon":"folder","command":"echo a"}]');
+    assert.equal(parsed.error, "");
+    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)), [{ label: "A", command: "echo a" }]);
+});
+
+test("parseButtons: コマンドが空のボタンも残る(設定画面での編集中のものを消さない)", () => {
+    const parsed = Commands.parseButtons('[{"label":"","icon":"","command":""}]');
+    assert.equal(parsed.buttons.length, 1);
+    assert.equal(Commands.isRunnable(parsed.buttons[0]), false);
+});
+
+test("parseButtons: 壊れたJSONはエラー文言を返す", () => {
+    const parsed = Commands.parseButtons('[{"label": "A",');
+    // 別の文脈で作った配列なので、中身ではなく個数で確かめる
+    assert.equal(parsed.buttons.length, 0);
+    assert.match(parsed.error, /読めません/);
+});
+
+test("parseButtons: 一覧以外はエラー文言を返す", () => {
+    assert.match(Commands.parseButtons('{"label":"A"}').error, /一覧/);
+    assert.match(Commands.parseButtons("").error, /読めません/);
+});
+
+test("parseButtons: オブジェクトでない要素は飛ばし、型が違う欄は空にする", () => {
+    const parsed = Commands.parseButtons('[null, 3, "x", {"label": 5, "icon": null, "command": "echo ok"}]');
+    assert.equal(parsed.buttons.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons[0])), { label: "", command: "echo ok" });
+});
+
+test("isRunnable: 空白だけのコマンドは実行できない", () => {
+    assert.equal(Commands.isRunnable({ command: "echo ok" }), true);
+    assert.equal(Commands.isRunnable({ command: "  \t " }), false);
+    assert.equal(Commands.isRunnable({ command: "" }), false);
+});
+
+test("buttonTitle: 名前が無ければコマンドの先頭の語", () => {
+    assert.equal(Commands.buttonTitle({ label: "更新", command: "pacman -Syu" }), "更新");
+    assert.equal(Commands.buttonTitle({ label: "", command: "  notify-send \"a b\" c" }), "notify-send");
+    assert.equal(Commands.buttonTitle({ label: "", command: "" }), "");
+});
+
+test("shellQuote: 単一引用符が混じる文字列がそのままシェルに届く", () => {
+    const samples = [
+        "echo hello",
+        "echo \"it's ok\"",
+        "echo 'single' and \"double\"",
+        "it's a \\' test \\ end",
+        "a ' b '' c",
+    ];
+    for (const s of samples) {
+        assert.equal(shRun("printf '%s' " + Commands.shellQuote(s)), s);
+    }
+});
+
+test("buildSource: bash で動き、末尾の識別子は実行に影響しない", () => {
+    // 外側は /bin/sh なので、中が bash であることは $0 でわかる
+    assert.equal(shRun(Commands.buildSource("echo $0", 1)), "bash");
+    assert.equal(shRun(Commands.buildSource("echo \"a b\" | tr a Z", 2)), "Z b");
+    assert.equal(shRun(Commands.buildSource("printf '%s\\n' \"it's ok\"", 3)), "it's ok");
+    // bash だけの機能(配列)が使える
+    assert.equal(shRun(Commands.buildSource("a=(x y); echo ${a[1]}", 4)), "y");
+    // 改行を含むコマンド
+    assert.equal(shRun(Commands.buildSource("echo one\necho two", 5)), "one\ntwo");
+    // 終了コードはそのまま届く
+    assert.throws(() => shRun(Commands.buildSource("exit 3", 6)), (e) => e.status === 3);
+});
+
+test("buildSource: 識別子ごとに違う文字列になる", () => {
+    const a = Commands.buildSource("echo same", 1);
+    const b = Commands.buildSource("echo same", 2);
+    assert.notEqual(a, b);
+});
+
+test("isOk: 正常終了して終了コード0のときだけ成功", () => {
+    assert.equal(Commands.isOk({ exitCode: 0, exitStatus: 0 }), true);
+    assert.equal(Commands.isOk({ exitCode: 1, exitStatus: 0 }), false);
+    assert.equal(Commands.isOk({ exitCode: 0, exitStatus: 1 }), false);
+});
+
+test("summaryLine: 成功はstdoutの最後の行、失敗はstderrの最後の行", () => {
+    assert.equal(Commands.summaryLine({ exitCode: 0, exitStatus: 0, stdout: "one\ntwo\n\n", stderr: "" }), "two");
+    assert.equal(Commands.summaryLine({ exitCode: 1, exitStatus: 0, stdout: "out\n", stderr: "err1\nerr2\n" }), "err2");
+    assert.equal(Commands.summaryLine({ exitCode: 1, exitStatus: 0, stdout: "out\n", stderr: "" }), "out");
+    assert.equal(Commands.summaryLine({ exitCode: 0, exitStatus: 0, stdout: "", stderr: "" }), "");
+});
+
+test("summaryLine: 長い行は切る", () => {
+    const long = "x".repeat(500);
+    const s = Commands.summaryLine({ exitCode: 0, exitStatus: 0, stdout: long + "\n", stderr: "" });
+    assert.ok(s.endsWith("…"));
+    assert.equal(s.length, Commands.maxSummary + 1);
+});
+
+console.log((process.exitCode ? "FAILED" : "ALL PASSED") + " (" + passed + " cases)");

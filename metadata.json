@@ -1,0 +1,33 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "wiz"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Register terminal commands as tile buttons and run them with one click (wiz command buttons)",
+        "Description[ja]": "ターミナルコマンドをタイル型ボタンに登録して、ワンクリックで実行します。wiz コマンドボタン",
+        "Icon": "utilities-terminal",
+        "Id": "wiz.kde.combt",
+        "Keywords": [
+            "コマンド",
+            "ターミナル",
+            "端末",
+            "ボタン",
+            "タイル",
+            "ランチャー",
+            "command",
+            "terminal",
+            "launcher",
+            "button"
+        ],
+        "License": "GPL-2.0+",
+        "Name": "wiz_Command Buttons",
+        "Name[ja]": "wiz_コマンドボタン",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
