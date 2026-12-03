@@ -5,14 +5,14 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
 
-// 全表示(タイルの敷き詰め)。タイルは固定サイズで横に並び、入りきらないと折り返す。
-// 縦に入りきらない分はスクロールする
+// 全表示(タイルの敷き詰め)。設定の列数でウィジェットの幅を割った大きさのタイルを並べる。
+// 横は設定の列数で固定、あふれた分は下段に移動する。縦に入りきらない分はスクロールする
 Item {
     id: full
 
-    // タイルの固定サイズ(テーマの標準文字サイズ基準)
-    readonly property int tileWidth: Kirigami.Units.gridUnit * 6
-    readonly property int tileHeight: Kirigami.Units.gridUnit * 3
+    // タイルの高さは固定(幅は列数で割って決める。テーマの標準文字サイズ基準)
+    readonly property int cardHeight: Kirigami.Units.gridUnit * 3
+    readonly property int minCardWidth: Kirigami.Units.gridUnit * 4
     readonly property int gap: Kirigami.Units.smallSpacing
     readonly property bool empty: root.buttons.length === 0
 
@@ -20,10 +20,11 @@ Item {
     readonly property var configureAction: Plasmoid.internalAction("configure")
     readonly property var removeAction: Plasmoid.internalAction("remove") || Plasmoid.action("remove")
 
-    implicitWidth: tileWidth * 3 + gap * 2
-    implicitHeight: tileHeight * 4 + gap * 3
-    Layout.minimumWidth: tileWidth
-    Layout.minimumHeight: tileHeight
+    // 設定の列数で並べたときの、ちょうどの幅を既定サイズにする
+    implicitWidth: minCardWidth * root.gridColumns + gap * (root.gridColumns - 1)
+    implicitHeight: cardHeight * 4 + gap * 3
+    Layout.minimumWidth: minCardWidth
+    Layout.minimumHeight: cardHeight
     Layout.preferredWidth: implicitWidth
     Layout.preferredHeight: implicitHeight
 
@@ -32,20 +33,22 @@ Item {
 
         anchors.fill: parent
         clip: true
+        // カードは幅にちょうど収まるので、横にはスクロールしない
+        QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
 
-        Flow {
+        Grid {
             id: tiles
 
-            // 折り返しの幅。横方向はスクロールさせず、縦だけスクロールする
-            width: scroll.width
+            columns: root.gridColumns
             spacing: full.gap
 
             Repeater {
                 model: root.buttons
 
                 CommandButton {
-                    width: full.tileWidth
-                    height: full.tileHeight
+                    // 幅 = (ウィジェットの幅 - 間隔の合計) ÷ 列数
+                    width: (scroll.width - full.gap * (root.gridColumns - 1)) / root.gridColumns
+                    height: full.cardHeight
                     onClicked: root.execute(index, this)
                 }
             }

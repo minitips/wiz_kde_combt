@@ -60,7 +60,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
 
             QQC2.Label {
-                text: "列数:"
+                text: "列数(横に並べる個数):"
             }
 
             QQC2.SpinBox {

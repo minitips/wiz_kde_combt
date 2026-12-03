@@ -13,8 +13,8 @@ PlasmoidItem {
     readonly property var buttonData: Commands.parseButtons(Plasmoid.configuration.buttons)
     readonly property var buttons: buttonData.buttons
     readonly property string loadError: buttonData.error
-    // 列数。ボタンが少ないときは列を減らす
-    readonly property int gridColumns: buttons.length === 0 ? 1 : Math.max(1, Math.min(Plasmoid.configuration.columns, buttons.length))
+    // 列数(1行に並べるボタンの個数)
+    readonly property int gridColumns: Math.max(1, Plasmoid.configuration.columns)
 
     // デスクトップに置いたときは最初からタイルを並べる。パネルに置いたときはアイコン1個(クリックで並びを開く)
     preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar ? fullRepresentation : null
