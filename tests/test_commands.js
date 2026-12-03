@@ -244,4 +244,49 @@ test("summaryLine: 長い行は切る", () => {
     assert.equal(s.length, Commands.maxSummary + 1);
 });
 
+test("cyclicDue: 予定時刻を過ぎたら取る(取りこぼしも拾う)", () => {
+    const last = "wiz_combt_buttons_20261202-221500.json";
+    // 間隔2日なら、翌々日の 22:15 が予定時刻
+    assert.equal(Commands.cyclicDue(last, 2, 22, 15, new Date(2026, 11, 4, 21, 59)), false, "予定時刻の前はまだ");
+    assert.equal(Commands.cyclicDue(last, 2, 22, 15, new Date(2026, 11, 4, 22, 15)), true, "予定時刻になった");
+    assert.equal(Commands.cyclicDue(last, 2, 22, 15, new Date(2026, 11, 5, 9, 0)), true, "PCを止めていた日を追い越す");
+    // 間隔が1日なら毎日
+    assert.equal(Commands.cyclicDue(last, 1, 22, 15, new Date(2026, 11, 3, 22, 16)), true, "翌日の予定時刻");
+    assert.equal(Commands.cyclicDue(last, 1, 22, 15, new Date(2026, 11, 3, 10, 0)), false, "翌日でも時刻前");
+    // 基準ファイルが無ければ1枚作る、間隔が異常なら何もしない
+    assert.equal(Commands.cyclicDue("", 2, 22, 15, new Date()), true);
+    assert.equal(Commands.cyclicDue(last, 0, 22, 15, new Date(2026, 11, 30, 0, 0)), false);
+    // 関係ないファイル名は基準にできないので1枚作る
+    assert.equal(Commands.cyclicDue("メモ.txt", 2, 22, 15, new Date()), true);
+});
+
+test("autoExportCommand: 安定版ファイルに上書きする", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "wiz-home-"));
+    shRun(Commands.autoExportCommand('{"a":1}'), { HOME: home });
+    assert.equal(fs.readFileSync(path.join(home, "wiz_combt_buttons.json"), "utf8"), '{"a":1}');
+    shRun(Commands.autoExportCommand('{"b":2}'), { HOME: home });
+    assert.equal(fs.readFileSync(path.join(home, "wiz_combt_buttons.json"), "utf8"), '{"b":2}', "上書きされる");
+    fs.rmSync(home, { recursive: true, force: true });
+});
+
+test("cycleBackupCommand: 日時付きファイルを作り、世代数を超えた古いものを消す", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "wiz-home-"));
+    // 古い順に3枚作る(mtime も古い順にずらす)
+    const days = ["20261201-100000", "20261202-100000", "20261203-100000"];
+    days.forEach(function(d, i) {
+        const f = path.join(home, "wiz_combt_buttons_" + d + ".json");
+        fs.writeFileSync(f, d);
+        const t = new Date(2026, 11, 1 + i, 10, 0);
+        fs.utimesSync(f, t, t);
+    });
+    shRun(Commands.cycleBackupCommand('{"n":4}', "20261204-100000", 3), { HOME: home });
+    // 4枚になるので、最も古い1枚だけが消える
+    assert.ok(!fs.existsSync(path.join(home, "wiz_combt_buttons_20261201-100000.json")), "最古が消える");
+    assert.ok(fs.existsSync(path.join(home, "wiz_combt_buttons_20261202-100000.json")));
+    assert.ok(fs.existsSync(path.join(home, "wiz_combt_buttons_20261203-100000.json")));
+    const newest = path.join(home, "wiz_combt_buttons_20261204-100000.json");
+    assert.equal(fs.readFileSync(newest, "utf8"), '{"n":4}', "新しい世代が書かれる");
+    fs.rmSync(home, { recursive: true, force: true });
+});
+
 console.log((process.exitCode ? "FAILED" : "ALL PASSED") + " (" + passed + " cases)");

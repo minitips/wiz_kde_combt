@@ -16,6 +16,62 @@ PlasmoidItem {
     // 列数(1行に並べるボタンの個数)
     readonly property int gridColumns: Math.max(1, Plasmoid.configuration.columns)
 
+    // ===== バックアップ設定 =====
+    // 変更時の自動上書き
+    readonly property bool backupAuto: Plasmoid.configuration.backupAuto
+    // 周期バックアップ(間隔と時刻、世代数)
+    readonly property bool cycleEnabled: Plasmoid.configuration.cycleEnabled
+    readonly property int cycleDays: Math.max(1, Plasmoid.configuration.cycleDays)
+    readonly property int cycleHour: Plasmoid.configuration.cycleHour
+    readonly property int cycleMinute: Plasmoid.configuration.cycleMinute
+    readonly property int generations: Math.max(1, Plasmoid.configuration.generations)
+    // 周期バックアップの処理中(二重に走らせないため)
+    property bool cycleBusy: false
+
+    // 設定の buttons はJSON文字列。変わったら(設定ダイアログのOK・適用のとき)自動上書きを判定する
+    readonly property string buttonsJson: Plasmoid.configuration.buttons
+
+    onButtonsJsonChanged: {
+        if (backupAuto && loadError === "") {
+            autoExport();
+        }
+    }
+
+    // 周期バックアップの確認。5分おきに予定時刻を過ぎていないか見るので、
+    // 指定時刻に PC が止まっていても、起動してすぐ取りこぼし分を取れる
+    Timer {
+        interval: 5 * 60 * 1000
+        running: root.cycleEnabled
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.checkCycleBackup()
+    }
+
+    function autoExport() {
+        runner.runShell(Commands.autoExportCommand(Commands.serializeButtons(root.buttons)), function(result) {
+            // 成否の表示はしない(設定を閉じた直後なので静かに済ませる)
+        });
+    }
+
+    function checkCycleBackup() {
+        if (!cycleEnabled || cycleBusy || loadError !== "") {
+            return;
+        }
+        cycleBusy = true;
+        runner.runShell("ls -1t \"$HOME\"/wiz_combt_buttons_*.json 2>/dev/null | head -1", function(result) {
+            var lastFile = result.stdout.trim();
+            if (!Commands.cyclicDue(lastFile, root.cycleDays, root.cycleHour, root.cycleMinute, new Date())) {
+                root.cycleBusy = false;
+                return;
+            }
+            var stamp = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss");
+            var command = Commands.cycleBackupCommand(Commands.serializeButtons(root.buttons), stamp, root.generations);
+            runner.runShell(command, function(r) {
+                root.cycleBusy = false;
+            });
+        });
+    }
+
     // デスクトップに置いたときは最初からタイルを並べる。パネルに置いたときはアイコン1個(クリックで並びを開く)
     preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar ? fullRepresentation : null
 

@@ -17,5 +17,37 @@
             <min>1</min>
             <max>12</max>
         </entry>
+        <entry name="backupAuto" type="Bool">
+            <label>変更したら安定版ファイルに自動上書きする</label>
+            <default>false</default>
+        </entry>
+        <entry name="cycleEnabled" type="Bool">
+            <label>周期バックアップを有効にする</label>
+            <default>false</default>
+        </entry>
+        <entry name="cycleDays" type="Int">
+            <label>周期バックアップの間隔(日)</label>
+            <default>2</default>
+            <min>1</min>
+            <max>30</max>
+        </entry>
+        <entry name="cycleHour" type="Int">
+            <label>周期バックアップの時刻(時)</label>
+            <default>22</default>
+            <min>0</min>
+            <max>23</max>
+        </entry>
+        <entry name="cycleMinute" type="Int">
+            <label>周期バックアップの時刻(分)</label>
+            <default>15</default>
+            <min>0</min>
+            <max>59</max>
+        </entry>
+        <entry name="generations" type="Int">
+            <label>周期バックアップの世代数</label>
+            <default>5</default>
+            <min>1</min>
+            <max>30</max>
+        </entry>
     </group>
 </kcfg>

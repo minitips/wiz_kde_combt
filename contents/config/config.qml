@@ -7,4 +7,10 @@ ConfigModel {
         icon: "utilities-terminal"
         source: "config/ConfigGeneral.qml"
     }
+
+    ConfigCategory {
+        name: "バックアップ"
+        icon: "document-save"
+        source: "config/ConfigBackup.qml"
+    }
 }

@@ -154,3 +154,37 @@ function summaryLine(result) {
     }
     return "";
 }
+
+// ===== バックアップ =====
+
+// 変更時の自動上書き用。安定版ファイルだけを書き換える
+function autoExportCommand(json) {
+    return "printf '%s' " + shellQuote(json) + " > \"$HOME/wiz_combt_buttons.json\"";
+}
+
+// 周期バックアップ用。日時付きの世代ファイルを書き、世代数を超えた古いものを消す
+function cycleBackupCommand(json, stamp, generations) {
+    return "printf '%s' " + shellQuote(json)
+        + " > \"$HOME/wiz_combt_buttons_" + stamp + ".json\"; "
+        + "ls -1t \"$HOME\"/wiz_combt_buttons_*.json 2>/dev/null | tail -n +" + (generations + 1)
+        + " | xargs -r rm -f";
+}
+
+// 周期バックアップを取るべきか。lastFile は最新の世代ファイル名(無ければ "")。
+// 予定時刻は「最後の周期バックアップの**日付** + 間隔(日) の**時刻**」。
+// PC を起動していない間に予定時刻を過ぎていた場合も、過ぎていさえすれば true になるので
+// 次にウィジェットが動いたとき(起動直後)に追い越して取れる
+function cyclicDue(lastFile, intervalDays, hour, minute, now) {
+    if (!(intervalDays >= 1)) {
+        return false;
+    }
+    var m = String(lastFile || "").match(/wiz_combt_buttons_(\d{8})-(\d{6})\.json$/);
+    if (!m) {
+        // 基準になる世代ファイルがまだ無いので、1枚作る
+        return true;
+    }
+    var last = new Date(+m[1].slice(0, 4), +m[1].slice(4, 6) - 1, +m[1].slice(6, 8),
+                        +m[2].slice(0, 2), +m[2].slice(2, 4));
+    var due = new Date(last.getFullYear(), last.getMonth(), last.getDate() + intervalDays, hour, minute);
+    return now.getTime() >= due.getTime();
+}

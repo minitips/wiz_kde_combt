@@ -27,6 +27,15 @@ Plasma5Support.DataSource {
         connectSource(source);
     }
 
+    // ボタンではなく生のシェルコマンドを走らせる(バックアップ処理で使う)
+    function runShell(command, callback) {
+        seq++;
+        var source = Commands.buildSource(command, seq);
+        callbacks[source] = callback;
+        running++;
+        connectSource(source);
+    }
+
     // 実行が終わった順に来る(開始順ではない)ので、ソース名で対応付ける
     onNewData: (sourceName, data) => {
         // 切り離さないと、このソース名はもう実行できなくなる

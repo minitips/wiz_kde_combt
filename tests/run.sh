@@ -18,6 +18,17 @@ printf '%s\n' "$log" | grep -E "^qml: (PASS|FAIL)"
 printf '%s\n' "$log" | grep -vE "^qml: (PASS|FAIL)|^qml: (ALL PASSED|FAILED)|legacy metadata.desktop|installEventFilter|platform plugin|^qml: [0-9]+$|^$"
 printf '%s\n' "$log" | grep -q "^qml: ALL PASSED" || status=1
 
+echo "== バックアップ (BackupTest.qml) =="
+# ホームフォルダを一時フォルダに差し替えて試す(本物の設定を汚さないため)
+tmp_home=$(mktemp -d)
+log=$(env -u QT_LOGGING_RULES HOME="$tmp_home" QML_XHR_ALLOW_FILE_READ=1 \
+      QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
+      timeout 60 "$qml_bin" tests/BackupTest.qml 2>&1)
+rm -rf "$tmp_home"
+printf '%s\n' "$log" | grep -E "^qml: (PASS|FAIL)"
+printf '%s\n' "$log" | grep -vE "^qml: (PASS|FAIL)|^qml: (ALL PASSED|FAILED)|legacy metadata.desktop|installEventFilter|platform plugin|^qml: [0-9]+$|^$"
+printf '%s\n' "$log" | grep -q "^qml: ALL PASSED" || status=1
+
 if [ "$status" -eq 0 ]; then
     echo "== すべて合格 =="
 else
