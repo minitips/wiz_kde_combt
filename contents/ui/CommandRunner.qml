@@ -19,9 +19,9 @@ Plasma5Support.DataSource {
     // 実行中のソース名 → 受け取るcallback
     property var callbacks: ({})
 
-    function run(command, callback) {
+    function run(button, callback) {
         seq++;
-        var source = Commands.buildSource(command, seq);
+        var source = Commands.runCommand(button, seq);
         callbacks[source] = callback;
         running++;
         connectSource(source);

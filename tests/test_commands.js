@@ -3,6 +3,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
@@ -28,8 +29,11 @@ function test(name, body) {
 }
 
 // 文字列を /bin/sh -c に渡したときの出力(末尾の改行を除く)
-function shRun(text) {
-    return execFileSync("/bin/sh", ["-c", text], { encoding: "utf8" }).replace(/\n$/, "");
+function shRun(text, env) {
+    return execFileSync("/bin/sh", ["-c", text], {
+        encoding: "utf8",
+        env: env ? Object.assign({}, process.env, env) : process.env
+    }).replace(/\n$/, "");
 }
 
 test("parseButtons: 既定値(main.xml)が読める", () => {
@@ -44,27 +48,60 @@ test("parseButtons: 既定値(main.xml)が読める", () => {
     for (const b of parsed.buttons) {
         assert.ok(Commands.isRunnable(b), "既定のボタンはすべて実行できる: " + JSON.stringify(b));
         assert.notEqual(Commands.buttonTitle(b), "");
+        assert.equal(b.type, "command", "既定はコマンドタイプ");
     }
-    assert.equal(parsed.buttons.find((b) => b.label === "Dolphin").command, "dolphin &");
+    assert.equal(parsed.buttons.find((b) => b.label === "Dolphin").content, "dolphin &");
     // 保存形式は既定値と同じ(何も変更していないのに「変更あり」とならないようにする)
     assert.equal(Commands.serializeButtons(parsed.buttons), json);
 });
 
-test("parseButtons: 各ボタンは label / command を持つ", () => {
-    const parsed = Commands.parseButtons('[{"label":"A","command":"echo a"},{"label":"B","command":"echo b"}]');
+test("parseButtons: 各ボタンは label / type / color / content を持つ", () => {
+    const parsed = Commands.parseButtons(
+        '[{"label":"A","type":"command","content":"echo a"},{"label":"B","type":"desktop","content":"[Desktop Entry]"}]');
     assert.equal(parsed.error, "");
-    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)),
-        [{ label: "A", command: "echo a" }, { label: "B", command: "echo b" }]);
+    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)), [
+        { label: "A", type: "command", color: "", content: "echo a" },
+        { label: "B", type: "desktop", color: "", content: "[Desktop Entry]" }
+    ]);
 });
 
-test("parseButtons: 旧設定の icon キーは読み飛ばす", () => {
-    const parsed = Commands.parseButtons('[{"label":"A","icon":"folder","command":"echo a"}]');
-    assert.equal(parsed.error, "");
-    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)), [{ label: "A", command: "echo a" }]);
+test("parseButtons: color が付いたボタンは色をそのまま残す", () => {
+    const parsed = Commands.parseButtons('[{"label":"A","type":"command","color":"#ff60a917","content":"echo a"}]');
+    assert.equal(parsed.buttons[0].color, "#ff60a917");
+    assert.equal(Commands.serializeButtons(parsed.buttons),
+        '[{"label":"A","type":"command","color":"#ff60a917","content":"echo a"}]');
 });
 
-test("parseButtons: コマンドが空のボタンも残る(設定画面での編集中のものを消さない)", () => {
-    const parsed = Commands.parseButtons('[{"label":"","icon":"","command":""}]');
+test("parseButtons: 旧形式 {label, command} はコマンドタイプに引き継ぐ", () => {
+    const parsed = Commands.parseButtons('[{"label":"A","command":"echo a"},{"label":"B","icon":"folder","command":"echo b"}]');
+    assert.equal(parsed.error, "");
+    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)), [
+        { label: "A", type: "command", color: "", content: "echo a" },
+        { label: "B", type: "command", color: "", content: "echo b" }
+    ]);
+});
+
+test("parseButtons: 未知の type はコマンドタイプに置き換える", () => {
+    const parsed = Commands.parseButtons('[{"label":"A","type":"script","content":"echo a"}]');
+    assert.equal(parsed.buttons[0].type, "command");
+});
+
+test("typeIndex / typeName: 選択肢の対応が取れている", () => {
+    assert.equal(Commands.typeIndex("command"), 0);
+    assert.equal(Commands.typeIndex("native"), 1);
+    assert.equal(Commands.typeIndex("desktop"), 2);
+    assert.equal(Commands.typeIndex("unknown"), 0);
+    assert.equal(Commands.typeName("desktop"), ".desktop");
+    assert.equal(Commands.typeName("native"), "ネイティブ実行");
+});
+
+test("parseButtons: ネイティブ実行タイプを保持する", () => {
+    const parsed = Commands.parseButtons('[{"label":"A","type":"native","content":"dolphin"}]');
+    assert.equal(parsed.buttons[0].type, "native");
+});
+
+test("parseButtons: コマンドが空のボタンも残る(設定画面で編集中のものを消さない)", () => {
+    const parsed = Commands.parseButtons('[{"label":"","type":"command","content":""}]');
     assert.equal(parsed.buttons.length, 1);
     assert.equal(Commands.isRunnable(parsed.buttons[0]), false);
 });
@@ -82,21 +119,25 @@ test("parseButtons: 一覧以外はエラー文言を返す", () => {
 });
 
 test("parseButtons: オブジェクトでない要素は飛ばし、型が違う欄は空にする", () => {
-    const parsed = Commands.parseButtons('[null, 3, "x", {"label": 5, "icon": null, "command": "echo ok"}]');
+    const parsed = Commands.parseButtons('[null, 3, "x", {"label": 5, "type": "desktop", "command": "echo ok"}]');
     assert.equal(parsed.buttons.length, 1);
-    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons[0])), { label: "", command: "echo ok" });
+    assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons[0])),
+        { label: "", type: "desktop", color: "", content: "echo ok" });
 });
 
-test("isRunnable: 空白だけのコマンドは実行できない", () => {
-    assert.equal(Commands.isRunnable({ command: "echo ok" }), true);
-    assert.equal(Commands.isRunnable({ command: "  \t " }), false);
-    assert.equal(Commands.isRunnable({ command: "" }), false);
+test("isRunnable: 空白だけの内容は実行できない", () => {
+    assert.equal(Commands.isRunnable({ type: "command", content: "echo ok" }), true);
+    assert.equal(Commands.isRunnable({ type: "desktop", content: " [Desktop Entry] " }), true);
+    assert.equal(Commands.isRunnable({ type: "command", content: "  \t " }), false);
+    assert.equal(Commands.isRunnable({ type: "command", content: "" }), false);
 });
 
-test("buttonTitle: 名前が無ければコマンドの先頭の語", () => {
-    assert.equal(Commands.buttonTitle({ label: "更新", command: "pacman -Syu" }), "更新");
-    assert.equal(Commands.buttonTitle({ label: "", command: "  notify-send \"a b\" c" }), "notify-send");
-    assert.equal(Commands.buttonTitle({ label: "", command: "" }), "");
+test("buttonTitle: 名前が無ければ内容から推測する", () => {
+    assert.equal(Commands.buttonTitle({ label: "更新", type: "command", content: "pacman -Syu" }), "更新");
+    assert.equal(Commands.buttonTitle({ label: "", type: "command", content: "  notify-send \"a b\" c" }), "notify-send");
+    assert.equal(Commands.buttonTitle({ label: "", type: "desktop", content: "[Desktop Entry]\nName=メモ帳\nExec=kwrite" }), "メモ帳");
+    assert.equal(Commands.buttonTitle({ label: "", type: "desktop", content: "[Desktop Entry]" }), ".desktop");
+    assert.equal(Commands.buttonTitle({ label: "", type: "command", content: "" }), "");
 });
 
 test("shellQuote: 単一引用符が混じる文字列がそのままシェルに届く", () => {
@@ -129,6 +170,58 @@ test("buildSource: 識別子ごとに違う文字列になる", () => {
     const a = Commands.buildSource("echo same", 1);
     const b = Commands.buildSource("echo same", 2);
     assert.notEqual(a, b);
+});
+
+test("runCommand: コマンドタイプは内容をそのまま実行する", () => {
+    const b = { label: "", type: "command", content: "echo run-cmd" };
+    assert.equal(shRun(Commands.runCommand(b, 1)), "run-cmd");
+});
+
+test("runCommand: ネイティブ実行タイプは exec で1プログラムとして動く", () => {
+    // 引数付きで動く
+    const b = { label: "", type: "native", content: "echo a b" };
+    assert.equal(shRun(Commands.runCommand(b, 1)), "a b");
+    // 改行は空白に潰して、1つのプログラム+引数として扱う
+    const m = { label: "", type: "native", content: "echo x\necho y" };
+    assert.equal(shRun(Commands.runCommand(m, 2)), "x echo y");
+    // 末尾の & は重複しないように剥がしてから付ける
+    const w = { label: "", type: "native", content: "echo a b &" };
+    assert.equal(shRun(Commands.runCommand(w, 3)), "a b");
+    // シェルの記法(セミコロン)は使えない。exec がシェルを置き換えるので、後ろは走らない
+    const s = { label: "", type: "native", content: "echo first; echo second" };
+    assert.equal(shRun(Commands.runCommand(s, 4)), "first");
+});
+
+test("runCommand: desktopタイプは内容を .desktop ファイルにして起動する", () => {
+    // kioclient を偽物に差し替えて、渡されたファイルに内容が書かれているか確かめる
+    // (本物と同じ `kioclient exec <ファイル>` の形で呼ばれるので、第2引数がファイル)
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), "wiz-fakebin-"));
+    const marker = path.join(os.tmpdir(), "wiz_kioclient_marker.txt");
+    fs.rmSync(marker, { force: true });
+    fs.writeFileSync(path.join(bin, "kioclient"), "#!/bin/sh\nprintf 'EXEC %s\\n' \"$2\" >> " + JSON.stringify(marker) + "\n");
+    fs.chmodSync(path.join(bin, "kioclient"), 0o755);
+
+    const content = "[Desktop Entry]\nType=Application\nName=テスト\nExec=echo hi\n";
+    const b = { label: "", type: "desktop", content: content };
+    shRun(Commands.runCommand(b, 1), { PATH: bin + ":" + process.env.PATH });
+
+    // 起動はバックグラウンドなので、書き込みを少し待つ
+    let text = "";
+    for (let i = 0; i < 30 && text === ""; i++) {
+        text = fs.existsSync(marker) ? fs.readFileSync(marker, "utf8") : "";
+        if (text === "") {
+            execFileSync("/bin/sleep", ["0.1"]);
+        }
+    }
+    fs.rmSync(bin, { recursive: true, force: true });
+    fs.rmSync(marker, { force: true });
+    assert.match(text, /^EXEC \S+\.desktop$/m, "kioclient に .desktop のパスが渡る");
+
+    // 渡されたファイルの中身は、ファイル名の取り出しと同じ方法で確かめる
+    const fileLine = text.split("\n").find((l) => l.startsWith("EXEC "));
+    const got = fileLine.slice(5);
+    assert.equal(fs.readFileSync(got, "utf8"), content);
+    fs.rmSync(got, { force: true });
 });
 
 test("isOk: 正常終了して終了コード0のときだけ成功", () => {

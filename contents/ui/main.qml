@@ -34,7 +34,7 @@ PlasmoidItem {
         if (!entry || !Commands.isRunnable(entry)) {
             return;
         }
-        runner.run(entry.command, function(result) {
+        runner.run(entry, function(result) {
             // 何もしない。コマンド自身の動き(アプリが開く、通知が出る)で結果を伝える
         });
     }

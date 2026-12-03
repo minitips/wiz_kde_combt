@@ -1,0 +1,179 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import "../contents/ui/config"
+
+// 設定ページ(ConfigGeneral.qml)の動きを試す(tests/run.sh から起動)。
+// 特に、種類(.desktop など)を切り替えたときに行の表示が随時切り替わることを確かめる
+Window {
+    id: test
+
+    visible: true
+    width: 900
+    height: 700
+
+    property int passed: 0
+    property int failed: 0
+    property var page: null
+
+    function fail(message) {
+        throw new Error(message);
+    }
+
+    function ok(value, what) {
+        if (!value) {
+            fail(what || "条件が成り立たない");
+        }
+    }
+
+    function eq(actual, expected, what) {
+        if (actual !== expected) {
+            fail((what || "") + " [" + actual + "] 、想定は [" + expected + "]");
+        }
+    }
+
+    function check(name, body) {
+        try {
+            body();
+            test.passed++;
+            console.log("PASS " + name);
+        } catch (e) {
+            test.failed++;
+            console.log("FAIL " + name + " :: " + e.message);
+        }
+    }
+
+    // item ツリーから条件に合う要素を集める(children と data が重なるので訪問済みで一度だけ)
+    function findAll(item, predicate, found, seen) {
+        found = found || [];
+        seen = seen || [];
+        if (!item || seen.indexOf(item) >= 0) {
+            return found;
+        }
+        seen.push(item);
+        if (predicate(item)) {
+            found.push(item);
+        }
+        var lists = [item.children, item.data, item.resources,
+                     item.contentItem ? [item.contentItem] : [],
+                     item.header ? [item.header] : [],
+                     item.footer ? [item.footer] : []];
+        for (var i = 0; i < lists.length; i++) {
+            var list = lists[i] || [];
+            for (var j = 0; j < list.length; j++) {
+                findAll(list[j], predicate, found, seen);
+            }
+        }
+        return found;
+    }
+
+    // 種類の選択肢(ComboBox)。model の件数で他の ComboBox と区別する
+    function typeCombos() {
+        return findAll(test.page, function(o) { return o instanceof QQC2.ComboBox && o.count === 3; });
+    }
+
+
+    function visibleContentFields() {
+        return findAll(test.page, function(o) {
+            return o instanceof QQC2.TextField && o.visible
+                && (String(o.placeholderText).indexOf("コマンド") === 0 || String(o.placeholderText).indexOf("プログラム") === 0);
+        });
+    }
+
+    function visibleEditButtons() {
+        return findAll(test.page, function(o) {
+            return o instanceof QQC2.Button && o.visible && o.text === "内容を編集…";
+        });
+    }
+
+    Component.onCompleted: {
+        var component = Qt.createComponent("../contents/ui/config/ConfigGeneral.qml");
+        if (component.status !== Component.Ready) {
+            console.log("FAIL ConfigGeneral.qml を読めない :: " + component.errorString());
+            Qt.quit();
+            return;
+        }
+        // 設定ダイアログと同じように、cfg_ の値を作成時に渡す
+        test.page = component.createObject(test.contentItem, {
+            cfg_buttons: JSON.stringify([
+                { label: "A", type: "command", color: "", content: "echo a" },
+                { label: "B", type: "desktop", color: "", content: "" }
+            ]),
+            cfg_columns: 3
+        });
+        test.page.width = test.width;
+        test.page.height = test.height;
+        runTimer.start();
+    }
+
+    Timer {
+        id: runTimer
+
+        interval: 600
+        running: false
+        onTriggered: test.runAll()
+    }
+
+    function runAll() {
+        var page = test.page;
+
+        check("初期は1行欄だけが見える", function() {
+            eq(test.visibleContentFields().length, 1, "見えている1行欄");
+            eq(test.visibleEditButtons().length, 1, "見えている編集ボタン(.desktop行のもの)");
+            var combos = test.typeCombos();
+            eq(combos.length, 2, "種類の選択肢");
+            eq(combos[0].currentIndex, 0, "1行目の種類");
+            eq(combos[1].currentIndex, 2, "2行目の種類");
+        });
+
+        check("1行目を.desktopに切り替えると表示が随時切り替わる", function() {
+            var combos = test.typeCombos();
+            combos[0].currentIndex = 2;
+            combos[0].activated(2);
+            eq(test.visibleContentFields().length, 0, "1行欄が隠れる");
+            eq(test.visibleEditButtons().length, 2, "編集ボタンが増える");
+            ok(String(page.cfg_buttons).indexOf("\"type\":\"desktop\"") >= 0, "設定に反映される");
+        });
+
+        check("簡易エディターで保存すると先頭行の表示に反映される", function() {
+            page.openEditor(0);
+            var areas = findAll(page, function(o) { return o instanceof QQC2.TextArea; });
+            ok(areas.length >= 1, "エディターの欄がある");
+            areas[0].text = "[Desktop Entry]\nType=Application\nExec=echo hi";
+            var save = findAll(page, function(o) { return o instanceof QQC2.Button && o.text === "保存"; })[0];
+            ok(save, "保存ボタンがある");
+            save.clicked();
+            eq(page.items[0].content, "[Desktop Entry]\nType=Application\nExec=echo hi", "内容が保存される");
+            var preview = findAll(page, function(o) {
+                return o instanceof QQC2.Label && o.text === "[Desktop Entry]";
+            });
+            ok(preview.length >= 1, "先頭行の表示が出る");
+        });
+
+        check("コマンドに戻すと保存済みの内容が入った欄に戻る", function() {
+            var combos = test.typeCombos();
+            combos[0].currentIndex = 0;
+            combos[0].activated(0);
+            var fields = test.visibleContentFields();
+            eq(fields.length, 1, "1行欄が戻る");
+            eq(fields[0].text, "[Desktop Entry]\nType=Application\nExec=echo hi", "エディターで保存した内容が入る");
+            eq(test.visibleEditButtons().length, 1, "編集ボタンが1つに戻る");
+        });
+
+        test.finish();
+    }
+
+    function finish() {
+        console.log((test.failed === 0 ? "ALL PASSED" : "FAILED")
+                    + " (" + test.passed + " passed, " + test.failed + " failed)");
+        Qt.quit();
+    }
+
+    Timer {
+        interval: 20000
+        running: true
+        onTriggered: {
+            console.log("TIMEOUT (passed=" + test.passed + ", failed=" + test.failed + ")");
+            Qt.quit();
+        }
+    }
+}
