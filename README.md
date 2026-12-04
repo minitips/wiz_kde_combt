@@ -24,6 +24,12 @@ KDE Plasma 6 向けデスクトップウィジェット。ターミナルコマ�
 
 ## インストール
 
+**KDE Store から(推奨)**: デスクトップ右クリック →「ウィジェットを追加」→「新規入手」→ 検索欄に「wiz」または「コマンド」
+
+ストアページ: <https://store.kde.org/p/2383452>
+
+**手動インストール:**
+
 ```bash
 kpackagetool6 --type Plasma/Applet -i .
 ```

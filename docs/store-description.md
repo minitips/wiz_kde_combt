@@ -1,5 +1,7 @@
 # KDE Store 登録メモ(ドラフトと手順)
 
+**公開済み URL: https://store.kde.org/p/2383452**(opendesktop.org/p/2383452 と同じページ)
+
 登録日は未定。このファイルは store.kde.org の登録画面にそのまま貼れるドラフトを含む。
 
 ## 登録手順チェックリスト
