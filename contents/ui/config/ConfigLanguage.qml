@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.LocalStorage as LS
 import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 import "../../code/Strings.js" as Strings
@@ -17,6 +18,22 @@ KCM.SimpleKCM {
         var args = [Strings.resolveLang(page.cfg_language, Qt.locale().name), key]
             .concat(Array.prototype.slice.call(arguments, 1));
         return Strings.tr.apply(null, args);
+    }
+
+    // 選んだ言語を localStorage にも書く(左メニューは設定を開き直したときにこれを読む)
+    onCfg_languageChanged: writeLangBridge(page.cfg_language)
+
+    function writeLangBridge(value) {
+        var db = null;
+        try {
+            db = LS.LocalStorage.openDatabaseSync("wiz_kde_combt", "1.0", "language bridge", 4096);
+            db.transaction(function(tx) {
+                tx.executeSql("CREATE TABLE IF NOT EXISTS kv(k TEXT UNIQUE, v TEXT)");
+                tx.executeSql("INSERT OR REPLACE INTO kv(k, v) VALUES('language', ?)", [value]);
+            });
+        } catch (e) {
+            // DB が使えないときは左メニューの連携だけが働かない(言語設定自体は通常どおり有効)
+        }
     }
 
     // 選択肢(cfg_language の変化で表示も作り直される)

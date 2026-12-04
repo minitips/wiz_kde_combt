@@ -48,6 +48,23 @@ KCM.SimpleKCM {
         return page.items[i].content;
     }
 
+    // 種類の選択肢(表示名は言語に従う)
+    readonly property var typeOptions: [
+        { id: "command", name: page.tr("typeCommand") },
+        { id: "native", name: page.tr("typeNative") },
+        { id: "desktop", name: page.tr("typeDesktop") }
+    ]
+
+    function typeName(id) {
+        var list = page.typeOptions;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === id) {
+                return list[i].name;
+            }
+        }
+        return id;
+    }
+
     Component.onCompleted: load()
     onCfg_buttonsChanged: {
         if (cfg_buttons !== page.syncedJson) {
@@ -193,10 +210,10 @@ KCM.SimpleKCM {
                 QQC2.ComboBox {
                     // 種類(コマンド / ネイティブ実行 / .desktop)。選び方で起動方法が変わる
                     textRole: "name"
-                    model: Commands.types
+                    model: page.typeOptions
                     currentIndex: Commands.typeIndex(row.rowType)
                     onActivated: function(newIndex) {
-                        page.items[row.index].type = Commands.types[newIndex].id;
+                        page.items[row.index].type = page.typeOptions[newIndex].id;
                         page.rev++;
                         page.sync();
                     }
@@ -289,7 +306,7 @@ KCM.SimpleKCM {
         parent: QQC2.Overlay.overlay
         anchors.centerIn: parent
         modal: true
-        title: page.editingIndex >= 0 ? page.tr("editorTitle", Commands.typeName(page.items[page.editingIndex].type)) : page.tr("editorTitle", "")
+        title: page.editingIndex >= 0 ? page.tr("editorTitle", page.typeName(page.items[page.editingIndex].type)) : page.tr("editorTitle", "")
         width: 560
         height: 420
 
