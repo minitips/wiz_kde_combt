@@ -3,7 +3,7 @@
     "KPlugin": {
         "Authors": [
             {
-                "Name": "wiz"
+                "Name": "minitips"
             }
         ],
         "Category": "Utilities",
@@ -26,7 +26,8 @@
         "License": "GPL-2.0+",
         "Name": "wiz_Command Buttons",
         "Name[ja]": "wiz_コマンドボタン",
-        "Version": "0.1.0"
+        "Version": "0.1.0",
+        "Website": "https://github.com/minitips/wiz_kde_combt"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-MainScript": "ui/main.qml"

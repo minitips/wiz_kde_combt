@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="KDE Plasma 6 向けウィジェット「wiz コマンドボタン」。ターミナルコマンドをタイル型ボタンに登録して、ワンクリックで実行します。">
+<title>wiz コマンドボタン | KDE Plasma 6 ウィジェット</title>
+<style>
+:root {
+    --accent:#d8842c;   /* ターミナルの琥珀色 */
+    --bg:    #fbfaf7;
+    --card:  #ffffff;
+    --text:  #2b2b2b;
+    --sub:   #666;
+    --line:  #e5e2da;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.7;
+}
+a { color: var(--accent); }
+.wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+
+/* ヘッダー */
+.hero {
+    background: linear-gradient(180deg, #2b2f33 0%, #3c4245 100%);
+    color: #f2f2ee;
+    padding: 56px 0 40px;
+}
+.hero .wrap { display: grid; grid-template-columns: 1fr 320px; gap: 28px; align-items: center; }
+@media (max-width: 720px) { .hero .wrap { grid-template-columns: 1fr; } }
+.badges { margin-bottom: 14px; }
+.badge {
+    display: inline-block;
+    font-size: 12px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    margin-right: 6px;
+    border: 1px solid rgba(255,255,255,.35);
+}
+.badge.beta { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: bold; }
+.hero h1 { font-size: 34px; margin: 8px 0 10px; letter-spacing: .02em; }
+.hero .lead { font-size: 16px; opacity: .92; margin: 0 0 22px; }
+.cta { margin-bottom: 10px; }
+.btn {
+    display: inline-block;
+    padding: 9px 20px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 14px;
+    margin-right: 10px;
+}
+.btn.main { background: var(--accent); color: #fff; }
+.btn.main:hover { background: #c07020; }
+.btn.ghost { border: 1px solid rgba(255,255,255,.5); color: #f2f2ee; }
+.btn.ghost:hover { background: rgba(255,255,255,.12); }
+.hero figure { margin: 0; }
+.hero img {
+    width: 100%;
+    max-width: 300px;
+    display: block;
+    margin: 0 auto;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45);
+}
+.hero figcaption { text-align: center; font-size: 12px; opacity: .75; margin-top: 10px; }
+
+/* 見出し */
+main section { padding: 40px 0 6px; }
+h2 {
+    font-size: 22px;
+    border-left: 6px solid var(--accent);
+    padding-left: 12px;
+    margin: 0 0 16px;
+}
+
+/* 特徴カード */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px 18px;
+}
+.card h3 { margin: 0 0 8px; font-size: 15px; }
+.card p { margin: 0; font-size: 14px; color: var(--sub); }
+.chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 4px; margin-right: 6px; color: #fff; }
+
+/* テーブル */
+table { border-collapse: collapse; width: 100%; background: var(--card); border: 1px solid var(--line); }
+th, td { border: 1px solid var(--line); padding: 10px 14px; font-size: 14px; text-align: left; }
+th { background: #f0ede6; }
+
+/* コード */
+code {
+    background: #2f3437; color: #e8e8e3;
+    padding: 2px 8px; border-radius: 4px; font-size: 13px;
+    font-family: "Noto Sans Mono CJK JP", Consolas, monospace;
+}
+pre { margin: 0; }
+pre code { display: block; padding: 14px 18px; line-height: 1.6; overflow-x: auto; }
+
+/* その他 */
+.note { font-size: 13px; color: var(--sub); }
+footer {
+    margin-top: 48px;
+    padding: 26px 0 34px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--sub);
+    text-align: center;
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+    <div class="wrap">
+        <div>
+            <div class="badges">
+                <span class="badge beta">0.1.0</span>
+                <span class="badge">KDE Plasma 6</span>
+                <span class="badge">GPL-2.0</span>
+            </div>
+            <h1>wiz コマンドボタン</h1>
+            <p class="lead">ターミナルコマンドをタイル型ボタンに登録して、ワンクリックで実行する Plasma 6 ウィジェット。</p>
+            <div class="cta">
+                <a class="btn main" href="https://github.com/minitips/wiz_kde_combt">GitHub リポジトリ</a>
+                <a class="btn ghost" href="#install">インストール方法</a>
+            </div>
+            <p class="note" style="opacity:.8;">シェルスクリプト・ネイティブアプリ・.desktop ランチャーを、色付きのタイルにまとめて並べられます。</p>
+        </div>
+        <figure>
+            <img src="screenshots/main.png" alt="デスクトップに置いたコマンドボタンのスクリーンショット">
+            <figcaption>表示例: 3列のタイルに色付きボタン(琥珀=LAGA_ct ランチャー)</figcaption>
+        </figure>
+    </div>
+</header>
+
+<main class="wrap">
+
+    <section id="features">
+        <h2>特徴</h2>
+        <div class="cards">
+            <div class="card">
+                <h3>3種類のコマンドタイプ</h3>
+                <p>「コマンド(bash)」「ネイティブ実行(exec で直接起動)」「.desktop(kioclient で起動)」。種類によって起動方法が変わり、用途に合わせて選べます。</p>
+            </div>
+            <div class="card">
+                <h3>敷き詰めるタイル型</h3>
+                <p>タイルは固定サイズ。ウィジェットの幅を指定した列数で割って並べ、あふれた分は下段へ。縦にはスクロールで収めます。</p>
+            </div>
+            <div class="card">
+                <h3>ボタンごとの色</h3>
+                <p>KDE 標準のカラーピッカーで色を設定。用途ごとにタイルを色分けできます(透明にすると既定の見た目に戻る)。</p>
+            </div>
+            <div class="card">
+                <h3>.desktop も登録できる</h3>
+                <p>複数行の .desktop の内容は簡易エディターで編集。Exec= や Path= は kioclient が正確に再現します。名前未設定なら Name= を自動で使います。</p>
+            </div>
+            <div class="card">
+                <h3>バックアップと世代管理</h3>
+                <p>ボタン定義は JSON として書き出し・読み込み可能。周期バックアップ(間隔・時刻・世代数)と、変更時の自動上書きも選べます。</p>
+            </div>
+            <div class="card">
+                <h3>複数枚で用途を分けられる</h3>
+                <p>設定はインスタンスごとに独立。同じウィジェットを2枚置いて「作業用」「ランチャー用」と別の一覧を持てます。</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="types">
+        <h2>コマンドの種類</h2>
+        <table>
+            <tr><th>種類</th><th>起動方法</th><th>書き方の例</th></tr>
+            <tr><td><span class="chip" style="background:#5a6a75;">コマンド</span></td><td>bash で実行(パイプ・&amp;・複数処理OK)</td><td><code>notify-send "完了" "更新しました"</code> / <code>dolphin &amp;</code></td></tr>
+            <tr><td><span class="chip" style="background:#3f7fb5;">ネイティブ実行</span></td><td>exec でシェルを置き換えて直接起動(1プログラム+引数)</td><td><code>dolphin</code> / <code>/usr/bin/app 引数</code></td></tr>
+            <tr><td><span class="chip" style="background:#d8842c;">.desktop</span></td><td>kioclient が定義を解釈して起動</td><td>簡易エディターに .desktop の内容を書く</td></tr>
+        </table>
+        <p class="note">ネイティブ実行は自動でバックグラウンド起動になるため、末尾に &amp; は不要です。</p>
+    </section>
+
+    <section id="install">
+        <h2>インストール</h2>
+        <pre><code>kpackagetool6 --type Plasma/Applet -i .</code></pre>
+        <p class="note">更新のときは <code>-i</code> の代わりに <code>-u</code> を使用。</p>
+        <p>インストール後、デスクトップを右クリック →「ウィジェットを追加」→ 検索欄に <code>wiz</code> または <code>コマンド</code> と入力して配置してください。</p>
+    </section>
+
+    <section id="usage">
+        <h2>ボタンの設定</h2>
+        <p>ウィジェットを右クリック →「設定」→「ボタン」ページで、行ごとに名前・種類・色・内容を設定します。</p>
+        <figure style="margin:0;">
+            <img src="screenshots/config.png" alt="設定ダイアログのスクリーンショット" style="max-width:560px;width:100%;border-radius:8px;">
+            <figcaption class="note" style="text-align:center;">設定ダイアログ: 種類の選択で入力方式と起動方法が切り替わる</figcaption>
+        </figure>
+    </section>
+
+    <section id="backup">
+        <h2>バックアップ</h2>
+        <table>
+            <tr><th>機能</th><th>内容</th></tr>
+            <tr><td>書き出し</td><td>ボタン定義を <code>~/wiz_combt_buttons.json</code> に保存(日時付きの控えも同時作成)</td></tr>
+            <tr><td>読み込み</td><td>書き出した JSON からボタン一覧を復元</td></tr>
+            <tr><td>変更時の自動上書き</td><td>設定を閉じた時点で安定版ファイルに自動保存</td></tr>
+            <tr><td>周期バックアップ</td><td>「間隔(日)× 時刻」で日時付きファイルを取得し、指定世代数だけ保持</td></tr>
+        </table>
+        <p class="note">周期バックアップは、指定時刻に PC が止まっていても大丈夫。ウィジェットが 5 分おき(起動直後にも)予定時刻を過ぎていないか確認し、過ぎていれば起動してすぐ取得します。</p>
+    </section>
+
+    <section id="env">
+        <h2>動作環境</h2>
+        <table>
+            <tr><th>項目</th><th>内容</th></tr>
+            <tr><td>対象</td><td>KDE Plasma 6.x(6.8.2 で動作確認)</td></tr>
+            <tr><td>構成</td><td>純 QML(C++プラグイン不要、コンパイル不要)</td></tr>
+            <tr><td>依存</td><td>bash(全種類で使用)/ kioclient(.desktop 種類のみ)</td></tr>
+        </table>
+    </section>
+
+    <section id="roadmap">
+        <h2>ロードマップ</h2>
+        <table>
+            <tr><th>バージョン</th><th>内容</th></tr>
+            <tr><td>0.1.0(現在)</td><td>コア機能一式(3種類のコマンドタイプ/色/敷き詰めレイアウト/バックアップ)</td></tr>
+            <tr><td>多言語化(予定)</td><td>UI 文字列の英字対応(まず English)。普段の言語はシステム設定に自動追従</td></tr>
+            <tr><td>言語モード切替(検討)</td><td>ウィジェット側で言語を選択(自動/日本語/English)+ 種類ごとのヘルプページへのリンク</td></tr>
+            <tr><td>以降(検討)</td><td>実行結果の表示、パネル配置時の強化など</td></tr>
+        </table>
+    </section>
+
+    <section id="license">
+        <h2>ライセンス</h2>
+        <p>GPL-2.0-or-later</p>
+    </section>
+
+</main>
+
+<footer>
+    wiz コマンドボタン &copy; minitips /
+    <a href="https://github.com/minitips/wiz_kde_combt">GitHub</a> /
+    KDE Store への公開準備中
+</footer>
+
+</body>
+</html>
