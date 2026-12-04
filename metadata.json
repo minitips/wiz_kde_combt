@@ -3,9 +3,11 @@
     "KPlugin": {
         "Authors": [
             {
-                "Name": "minitips"
+                "Name": "minitips",
+                "Website": "https://note.com/regal_sable1919"
             }
         ],
+        "BugReportUrl": "https://github.com/minitips/wiz_kde_combt/issues",
         "Category": "Utilities",
         "Description": "Register terminal commands as tile buttons and run them with one click (wiz command buttons)",
         "Description[ja]": "ターミナルコマンドをタイル型ボタンに登録して、ワンクリックで実行します。wiz コマンドボタン",
