@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
+import "../code/Strings.js" as Strings
 
 // 全表示(タイルの敷き詰め)。設定の列数でウィジェットの幅を割った大きさのタイルを並べる。
 // 横は設定の列数で固定、あふれた分は下段に移動する。縦に入りきらない分はスクロールする
@@ -46,7 +47,7 @@ Item {
                 model: root.buttons
 
                 CommandButton {
-                    // 幅 = (ウィジェットの幅 - 間隔の合計) ÷ 列数
+                    language: root.lang
                     width: (scroll.width - full.gap * (root.gridColumns - 1)) / root.gridColumns
                     height: full.cardHeight
                     onClicked: root.execute(index, this)
@@ -88,7 +89,7 @@ Item {
         anchors.centerIn: parent
         visible: full.empty
         wrapMode: Text.Wrap
-        text: root.loadError !== "" ? root.loadError : "ボタンがありません。設定で追加してください"
+        text: root.loadError !== "" ? root.loadError : Strings.tr(root.lang, "noButtons")
         color: root.loadError !== "" ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.disabledTextColor
     }
 }

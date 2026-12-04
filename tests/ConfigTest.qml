@@ -98,7 +98,9 @@ Window {
                 { label: "A", type: "command", color: "", content: "echo a" },
                 { label: "B", type: "desktop", color: "", content: "" }
             ]),
-            cfg_columns: 3
+            cfg_columns: 3,
+            // 試験では日本語表示を固定する(オフスクリーンのシステムロケールに依存しないため)
+            cfg_language: "jp"
         });
         test.page.width = test.width;
         test.page.height = test.height;
@@ -127,7 +129,6 @@ Window {
 
         check("1行目を.desktopに切り替えると表示が随時切り替わる", function() {
             var combos = test.typeCombos();
-            combos[0].currentIndex = 2;
             combos[0].activated(2);
             eq(test.visibleContentFields().length, 0, "1行欄が隠れる");
             eq(test.visibleEditButtons().length, 2, "編集ボタンが増える");
@@ -151,7 +152,6 @@ Window {
 
         check("コマンドに戻すと保存済みの内容が入った欄に戻る", function() {
             var combos = test.typeCombos();
-            combos[0].currentIndex = 0;
             combos[0].activated(0);
             var fields = test.visibleContentFields();
             eq(fields.length, 1, "1行欄が戻る");

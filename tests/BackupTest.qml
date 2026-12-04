@@ -139,7 +139,9 @@ Window {
         }
         test.page = component.createObject(test.contentItem, {
             cfg_buttons: test.originalJson,
-            cfg_columns: 3
+            cfg_columns: 3,
+            // 試験では日本語表示を固定する
+            cfg_language: "jp"
         });
         test.page.width = test.width;
         test.page.height = test.height;

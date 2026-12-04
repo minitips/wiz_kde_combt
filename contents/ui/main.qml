@@ -2,6 +2,7 @@ import QtQuick
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import "../code/Commands.js" as Commands
+import "../code/Strings.js" as Strings
 
 // wiz コマンドボタンのウィジェット本体。設定からボタン一覧を読み、クリックでコマンドを実行する
 PlasmoidItem {
@@ -9,10 +10,16 @@ PlasmoidItem {
 
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
 
-    // 設定の buttons はJSON文字列
+    // 表示言語(設定の language と OS のロケールから決める。未対応言語は English)
+    readonly property string lang: Strings.resolveLang(Plasmoid.configuration.language, Qt.locale().name)
+
+    // 設定の buttons はJSON文字列。変わったら(設定ダイアログのOK・適用のとき)自動上書きを判定する
     readonly property var buttonData: Commands.parseButtons(Plasmoid.configuration.buttons)
     readonly property var buttons: buttonData.buttons
-    readonly property string loadError: buttonData.error
+    // 設定が壊れているときの文言(言語は表示言語に従う)
+    readonly property string loadError: buttonData.errorId === "parseFailed"
+        ? Strings.tr(root.lang, "errParse").replace("%1", buttonData.errorDetail)
+        : buttonData.errorId === "notList" ? Strings.tr(root.lang, "errNotList") : ""
     // 列数(1行に並べるボタンの個数)
     readonly property int gridColumns: Math.max(1, Plasmoid.configuration.columns)
 

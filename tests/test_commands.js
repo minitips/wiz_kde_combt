@@ -9,12 +9,17 @@ const vm = require("node:vm");
 const { execFileSync } = require("node:child_process");
 
 // QML 専用の .pragma 行は node では読めないので外してから読み込む。
-// 関数はすべてトップレベルにあるので、実行した文脈のオブジェクトがそのままCommandsになる
+// 関数はすべてトップレベルにあるので、実行した文脈のオブジェクトがそのままXxxになる
 const here = __dirname;
-const source = fs.readFileSync(path.join(here, "..", "contents", "code", "Commands.js"), "utf8")
-    .replace(/^\.pragma\s+library\s*$/m, "");
-const Commands = vm.createContext({});
-vm.runInContext(source, Commands);
+function loadJs(rel) {
+    const source = fs.readFileSync(path.join(here, "..", "contents", "code", rel), "utf8")
+        .replace(/^\.pragma\s+library\s*$/m, "");
+    const ctx = vm.createContext({});
+    vm.runInContext(source, ctx);
+    return ctx;
+}
+const Commands = loadJs("Commands.js");
+const Strings = loadJs("Strings.js");
 
 let passed = 0;
 function test(name, body) {
@@ -43,7 +48,7 @@ test("parseButtons: 既定値(main.xml)が読める", () => {
     assert.ok(m, "main.xml に buttons の既定値がある");
     const json = m[1].replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
     const parsed = Commands.parseButtons(json);
-    assert.equal(parsed.error, "");
+    assert.equal(parsed.errorId, "", "エラー無し");
     assert.ok(parsed.buttons.length >= 1);
     for (const b of parsed.buttons) {
         assert.ok(Commands.isRunnable(b), "既定のボタンはすべて実行できる: " + JSON.stringify(b));
@@ -58,7 +63,7 @@ test("parseButtons: 既定値(main.xml)が読める", () => {
 test("parseButtons: 各ボタンは label / type / color / content を持つ", () => {
     const parsed = Commands.parseButtons(
         '[{"label":"A","type":"command","content":"echo a"},{"label":"B","type":"desktop","content":"[Desktop Entry]"}]');
-    assert.equal(parsed.error, "");
+    assert.equal(parsed.errorId, "");
     assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)), [
         { label: "A", type: "command", color: "", content: "echo a" },
         { label: "B", type: "desktop", color: "", content: "[Desktop Entry]" }
@@ -74,7 +79,7 @@ test("parseButtons: color が付いたボタンは色をそのまま残す", () 
 
 test("parseButtons: 旧形式 {label, command} はコマンドタイプに引き継ぐ", () => {
     const parsed = Commands.parseButtons('[{"label":"A","command":"echo a"},{"label":"B","icon":"folder","command":"echo b"}]');
-    assert.equal(parsed.error, "");
+    assert.equal(parsed.errorId, "");
     assert.deepEqual(JSON.parse(JSON.stringify(parsed.buttons)), [
         { label: "A", type: "command", color: "", content: "echo a" },
         { label: "B", type: "command", color: "", content: "echo b" }
@@ -106,16 +111,17 @@ test("parseButtons: コマンドが空のボタンも残る(設定画面で編�
     assert.equal(Commands.isRunnable(parsed.buttons[0]), false);
 });
 
-test("parseButtons: 壊れたJSONはエラー文言を返す", () => {
+test("parseButtons: 壊れたJSONは言語中立な識別子を返す", () => {
     const parsed = Commands.parseButtons('[{"label": "A",');
     // 別の文脈で作った配列なので、中身ではなく個数で確かめる
     assert.equal(parsed.buttons.length, 0);
-    assert.match(parsed.error, /読めません/);
+    assert.equal(parsed.errorId, "parseFailed");
+    assert.ok(parsed.errorDetail.length > 0, "詳細(Exception文言)が入る");
 });
 
-test("parseButtons: 一覧以外はエラー文言を返す", () => {
-    assert.match(Commands.parseButtons('{"label":"A"}').error, /一覧/);
-    assert.match(Commands.parseButtons("").error, /読めません/);
+test("parseButtons: 一覧以外は言語中立な識別子を返す", () => {
+    assert.equal(Commands.parseButtons('{"label":"A"}').errorId, "notList");
+    assert.equal(Commands.parseButtons("").errorId, "parseFailed");
 });
 
 test("parseButtons: オブジェクトでない要素は飛ばし、型が違う欄は空にする", () => {
@@ -287,6 +293,35 @@ test("cycleBackupCommand: 日時付きファイルを作り、世代数を超え
     const newest = path.join(home, "wiz_combt_buttons_20261204-100000.json");
     assert.equal(fs.readFileSync(newest, "utf8"), '{"n":4}', "新しい世代が書かれる");
     fs.rmSync(home, { recursive: true, force: true });
+});
+
+test("resolveLang: 設定とOS言語から表示言語を決める", () => {
+    // 設定での固定(jp/us)は OS 言語より強い
+    assert.equal(Strings.resolveLang("jp", "en_US"), "ja");
+    assert.equal(Strings.resolveLang("us", "ja_JP"), "en");
+    // auto は OS 言語に従い、対応外(zh など)は English にフォールバックする(設計メモどおり)
+    assert.equal(Strings.resolveLang("auto", "ja_JP"), "ja");
+    assert.equal(Strings.resolveLang("auto", "en_US"), "en");
+    assert.equal(Strings.resolveLang("auto", "zh_CN"), "en");
+    assert.equal(Strings.resolveLang("auto", ""), "en");
+    assert.equal(Strings.resolveLang(undefined, "ja_JP"), "ja");
+});
+
+test("langIndex: 言語ページの選択肢の位置", () => {
+    assert.equal(Strings.langIndex("auto"), 0);
+    assert.equal(Strings.langIndex("jp"), 1);
+    assert.equal(Strings.langIndex("us"), 2);
+    assert.equal(Strings.langIndex("zz"), 0);
+});
+
+test("tr: 辞書引きと %N の置き換え、欠落時のフォールバック", () => {
+    assert.equal(Strings.tr("ja", "catBackup"), "バックアップ");
+    assert.equal(Strings.tr("en", "catBackup"), "Backup");
+    assert.equal(Strings.tr("ja", "errParse").replace("%1", "xxx"), "設定の内容を読めません: xxx");
+    assert.equal(Strings.tr("en", "importOk").replace("%1", "3"), "Imported 3 button(s). OK/Apply saves them.");
+    // 未知の鍵・未知の言語
+    assert.equal(Strings.tr("ja", "__no_such__"), "__no_such__");
+    assert.equal(Strings.tr("zz", "catButtons"), "Buttons", "不明な言語は English");
 });
 
 console.log((process.exitCode ? "FAILED" : "ALL PASSED") + " (" + passed + " cases)");

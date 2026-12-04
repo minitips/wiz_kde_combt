@@ -5,14 +5,17 @@ import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 import "../../code/Commands.js" as Commands
+import "../../code/Strings.js" as Strings
 
 // 設定ダイアログの「バックアップ」ページ。
-// ボタンの構造化データ(JSON)をホームフォルダに書き出し、読み込んで戻す
+// ボタンの構造化データ(JSON)をホームフォルダに書き出し、読み込んで戻す。
+// 周期バックアップ(世代管理)と、変更時の自動上書きもここで設定する
 KCM.SimpleKCM {
     id: page
 
     property string cfg_buttons
     property int cfg_columns
+    property string cfg_language: "auto"
 
     // バックアップの動きの設定(main.xml の各項目に対応)
     property bool cfg_backupAuto
@@ -27,6 +30,12 @@ KCM.SimpleKCM {
 
     readonly property string exportPath: "$HOME/wiz_combt_buttons.json"
 
+    function tr(key) {
+        var args = [Strings.resolveLang(page.cfg_language, Qt.locale().name), key]
+            .concat(Array.prototype.slice.call(arguments, 1));
+        return Strings.tr.apply(null, args);
+    }
+
     function setStatus(text, isError) {
         statusLabel.text = text;
         statusLabel.color = isError ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor;
@@ -40,9 +49,9 @@ KCM.SimpleKCM {
             + "cp -f \"$f\" \"$HOME/wiz_combt_buttons_$(date +%Y%m%d-%H%M%S).json\"";
         runner.run(Commands.buildSource(command, page.exportSeq), function(result) {
             if (Commands.isOk(result)) {
-                page.setStatus("書き出しました: ~/wiz_combt_buttons.json(日時付きの控えも作成)", false);
+                page.setStatus(page.tr("exportOk"), false);
             } else {
-                page.setStatus("書き出せませんでした: " + Commands.summaryLine(result), true);
+                page.setStatus(page.tr("exportFail").replace("%1", Commands.summaryLine(result)), true);
             }
         });
     }
@@ -52,21 +61,25 @@ KCM.SimpleKCM {
         page.exportSeq++;
         runner.run(Commands.buildSource("cat " + page.exportPath, page.exportSeq), function(result) {
             if (!Commands.isOk(result)) {
-                page.setStatus("読み込めませんでした: " + Commands.summaryLine(result), true);
+                page.setStatus(page.tr("importFail").replace("%1", Commands.summaryLine(result)), true);
                 return;
             }
             var parsed = Commands.parseButtons(result.stdout);
-            if (parsed.error !== "") {
-                page.setStatus("読み込み先の内容に問題があります: " + parsed.error, true);
+            var detail = "";
+            if (parsed.errorId !== "") {
+                detail = parsed.errorId === "parseFailed"
+                    ? page.tr("errParse").replace("%1", parsed.errorDetail)
+                    : page.tr("errNotList");
+                page.setStatus(page.tr("importBad").replace("%1", detail), true);
                 return;
             }
             if (parsed.buttons.length === 0) {
-                page.setStatus("読み込み先にボタンがありません", true);
+                page.setStatus(page.tr("importEmpty"), true);
                 return;
             }
             // ボタンページは設定ダイアログが値を渡してくれるので、cfg_buttons を差し替えるだけで戻る
             page.cfg_buttons = Commands.serializeButtons(parsed.buttons);
-            page.setStatus(parsed.buttons.length + " 件のボタンを読み込みました。OK・適用で保存されます", false);
+            page.setStatus(page.tr("importOk").replace("%1", parsed.buttons.length), false);
         });
     }
 
@@ -103,12 +116,12 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: Kirigami.Theme.disabledTextColor
-            text: "ボタンの定義(名前・種類・色・内容)をホームフォルダの JSON に書き出したり、書き出したものから戻したりできます"
+            text: page.tr("backupIntro")
         }
 
         QQC2.CheckBox {
             // 設定ダイアログを閉じた時点で、安定版ファイルに自動上書きする
-            text: "変更したら自動で書き出す(~/wiz_combt_buttons.json に上書き)"
+            text: page.tr("autoExportCb")
             checked: page.cfg_backupAuto
             onToggled: page.cfg_backupAuto = checked
         }
@@ -119,7 +132,7 @@ KCM.SimpleKCM {
 
         QQC2.CheckBox {
             // 周期バックアップ。間隔・時刻・世代数は下の欄で決める
-            text: "周期でバックアップする(日時の付いたファイルを世代管理)"
+            text: page.tr("cycleCb")
             checked: page.cfg_cycleEnabled
             onToggled: page.cfg_cycleEnabled = checked
         }
@@ -129,7 +142,7 @@ KCM.SimpleKCM {
             enabled: page.cfg_cycleEnabled
 
             QQC2.Label {
-                text: "間隔:"
+                text: page.tr("cycleInterval")
             }
 
             QQC2.SpinBox {
@@ -140,7 +153,7 @@ KCM.SimpleKCM {
             }
 
             QQC2.Label {
-                text: "日ごと 時刻:"
+                text: page.tr("cycleDaysTime")
             }
 
             QQC2.SpinBox {
@@ -162,7 +175,7 @@ KCM.SimpleKCM {
             }
 
             QQC2.Label {
-                text: "世代数:"
+                text: page.tr("cycleGenerations")
             }
 
             QQC2.SpinBox {
@@ -178,7 +191,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             color: Kirigami.Theme.disabledTextColor
             font: Kirigami.Theme.smallFont
-            text: "周期は「最後の周期バックアップの翌日から指定日数後の、指定した時刻」に取ります。指定時刻に PC が止まっていても、ウィジェットが 5 分おき(起動直後にも)確認して、時刻を過ぎていれば起動してすぐ取ります。世代数を超えた古いファイルは自動で消します"
+            text: page.tr("cycleDesc")
         }
 
         Kirigami.Separator {
@@ -187,13 +200,13 @@ KCM.SimpleKCM {
 
         QQC2.Button {
             icon.name: "document-export"
-            text: "書き出す(~/wiz_combt_buttons.json)"
+            text: page.tr("exportBtnBackup")
             onClicked: page.exportJson()
         }
 
         QQC2.Button {
             icon.name: "document-import"
-            text: "書き出したものから読み込む"
+            text: page.tr("importBtn")
             onClicked: page.importJson()
         }
 
@@ -211,6 +224,6 @@ KCM.SimpleKCM {
         wrapMode: Text.Wrap
         color: Kirigami.Theme.disabledTextColor
         font: Kirigami.Theme.smallFont
-        text: "書き出すたびに、日時付きの控え(wiz_combt_buttons_日時.json)もホームフォルダに作ります。読み込みは ~/wiz_combt_buttons.json から行います"
+        text: page.tr("backupFooter")
     }
 }

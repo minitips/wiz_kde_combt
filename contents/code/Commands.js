@@ -31,18 +31,19 @@ function typeName(type) {
 }
 
 // 設定の buttons(JSON文字列)をボタン一覧にする。
-// 戻り値は { buttons: [...], error: "" }。読めなかったときは error に文言が入る。
-// 旧形式 {label, command} も {label, type:"command", content} に直して読む。
+// 戻り値は { buttons: [...], errorId, errorDetail }。
+// errorId: ""(正常) / "parseFailed"(JSONが壊れている) / "notList"(一覧ではない)。
+// 文言は言語によって変わるため、ここでは言語に中立な識別子だけを返す。
 // 内容が空のボタンも、設定画面で編集中のものを消さないためにそのまま残す
 function parseButtons(json) {
     var list;
     try {
         list = JSON.parse(json);
     } catch (e) {
-        return { buttons: [], error: "設定の内容を読めません: " + e.message };
+        return { buttons: [], errorId: "parseFailed", errorDetail: e.message };
     }
     if (!Array.isArray(list)) {
-        return { buttons: [], error: "設定の内容が一覧になっていません" };
+        return { buttons: [], errorId: "notList", errorDetail: "" };
     }
 
     var buttons = [];
@@ -72,7 +73,7 @@ function parseButtons(json) {
             content: content
         });
     }
-    return { buttons: buttons, error: "" };
+    return { buttons: buttons, errorId: "", errorDetail: "" };
 }
 
 // ボタン一覧を設定や書き出しに使うJSON文字列にする

@@ -29,6 +29,13 @@ printf '%s\n' "$log" | grep -E "^qml: (PASS|FAIL)"
 printf '%s\n' "$log" | grep -vE "^qml: (PASS|FAIL)|^qml: (ALL PASSED|FAILED)|legacy metadata.desktop|installEventFilter|platform plugin|^qml: [0-9]+$|^$"
 printf '%s\n' "$log" | grep -q "^qml: ALL PASSED" || status=1
 
+echo "== 言語ページ (LangTest.qml) =="
+log=$(env -u QT_LOGGING_RULES QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 \
+      timeout 60 "$qml_bin" tests/LangTest.qml 2>&1)
+printf '%s\n' "$log" | grep -E "^qml: (PASS|FAIL)"
+printf '%s\n' "$log" | grep -vE "^qml: (PASS|FAIL)|^qml: (ALL PASSED|FAILED)|legacy metadata.desktop|installEventFilter|platform plugin|^qml: [0-9]+$|^$"
+printf '%s\n' "$log" | grep -q "^qml: ALL PASSED" || status=1
+
 if [ "$status" -eq 0 ]; then
     echo "== すべて合格 =="
 else

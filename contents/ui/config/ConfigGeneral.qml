@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kquickcontrols as KQuickControls
 import "../../code/Commands.js" as Commands
+import "../../code/Strings.js" as Strings
 
 // 設定ダイアログの「ボタン」ページ。cfg_ で始まるプロパティが、ダイアログのOK・適用で main.qml に届く
 KCM.SimpleKCM {
@@ -13,6 +14,7 @@ KCM.SimpleKCM {
 
     property string cfg_buttons
     property int cfg_columns
+    property string cfg_language: "auto"
 
     // 編集中のボタン一覧。書き換えたら sync() で cfg_buttons に反映する
     property var items: []
@@ -28,11 +30,11 @@ KCM.SimpleKCM {
     // 表示に関わる書き換えのたびに進めて、束縛を作り直させる
     property int rev: 0
 
-    Component.onCompleted: load()
-    onCfg_buttonsChanged: {
-        if (cfg_buttons !== page.syncedJson) {
-            load();
-        }
+    // 文字列を現在の言語で引く(cfg_language の変化で束縛が作り直される)
+    function tr(key) {
+        var args = [Strings.resolveLang(page.cfg_language, Qt.locale().name), key]
+            .concat(Array.prototype.slice.call(arguments, 1));
+        return Strings.tr.apply(null, args);
     }
 
     // 行の表示が読む値。rev を読んでおくことで、rev が進んだときに束縛が作り直される
@@ -46,10 +48,28 @@ KCM.SimpleKCM {
         return page.items[i].content;
     }
 
+    Component.onCompleted: load()
+    onCfg_buttonsChanged: {
+        if (cfg_buttons !== page.syncedJson) {
+            load();
+        }
+    }
+
+    // Commands.js は言語に中立な識別子を返すので、ここで文言に直す
+    function errorText(parsed) {
+        if (parsed.errorId === "parseFailed") {
+            return page.tr("errParse").replace("%1", parsed.errorDetail);
+        }
+        if (parsed.errorId === "notList") {
+            return page.tr("errNotList");
+        }
+        return "";
+    }
+
     function load() {
         var parsed = Commands.parseButtons(cfg_buttons);
         page.items = parsed.buttons;
-        page.loadError = parsed.error;
+        page.loadError = errorText(parsed);
         page.syncedJson = cfg_buttons;
     }
 
@@ -62,7 +82,7 @@ KCM.SimpleKCM {
 
     function addButton() {
         var next = page.items.slice();
-        next.push({ label: "", type: "command", content: "" });
+        next.push({ label: "", type: "command", color: "", content: "" });
         page.items = next;
         page.sync();
     }
@@ -88,8 +108,8 @@ KCM.SimpleKCM {
             + " > \"$HOME/wiz_combt_buttons.json\"";
         exporter.run(Commands.buildSource(command, page.exportSeq), function(result) {
             exportStatus.text = Commands.isOk(result)
-                ? "書き出しました: ~/wiz_combt_buttons.json"
-                : "書き出せませんでした: " + Commands.summaryLine(result);
+                ? page.tr("exportOk")
+                : page.tr("exportFail").replace("%1", Commands.summaryLine(result));
         });
     }
 
@@ -126,7 +146,7 @@ KCM.SimpleKCM {
             Layout.fillWidth: true
 
             QQC2.Label {
-                text: "列数(横に並べる個数):"
+                text: page.tr("columnsLabel")
             }
 
             QQC2.SpinBox {
@@ -162,7 +182,7 @@ KCM.SimpleKCM {
 
                 QQC2.TextField {
                     Layout.preferredWidth: 120
-                    placeholderText: "名前"
+                    placeholderText: page.tr("namePh")
                     text: row.modelData.label
                     onTextEdited: {
                         page.items[row.index].label = text;
@@ -185,7 +205,6 @@ KCM.SimpleKCM {
                 KQuickControls.ColorButton {
                     // ボタンに掛ける色。透明にすれば既定の見た目に戻る
                     showAlphaChannel: true
-                    dialogTitle: "ボタンの色"
                     color: page.items[row.index].color !== "" ? page.items[row.index].color : "transparent"
                     onAccepted: function(newColor) {
                         page.items[row.index].color = newColor.a > 0 ? newColor.toString() : "";
@@ -193,7 +212,7 @@ KCM.SimpleKCM {
                     }
 
                     QQC2.ToolTip.visible: hovered
-                    QQC2.ToolTip.text: "ボタンに掛ける色。透明にすると既定の見た目"
+                    QQC2.ToolTip.text: page.tr("colorTip")
                 }
 
                 QQC2.TextField {
@@ -201,9 +220,7 @@ KCM.SimpleKCM {
                     visible: row.rowType !== "desktop"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 200
-                    placeholderText: row.rowType === "native"
-                        ? "プログラム (例: dolphin)"
-                        : "コマンド (例: dolphin &)"
+                    placeholderText: row.rowType === "native" ? page.tr("progPh") : page.tr("cmdPh")
                     text: row.rowContent
                     onTextEdited: {
                         page.items[row.index].content = text;
@@ -217,7 +234,7 @@ KCM.SimpleKCM {
                     Layout.fillWidth: true
 
                     QQC2.Button {
-                        text: "内容を編集…"
+                        text: page.tr("editContent")
                         onClicked: page.openEditor(row.index)
                     }
 
@@ -226,7 +243,7 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         color: Kirigami.Theme.disabledTextColor
-                        text: row.rowContent === "" ? "(未設定)" : row.rowContent.split("\n")[0]
+                        text: row.rowContent === "" ? page.tr("contentUnsetShort") : row.rowContent.split("\n")[0]
                     }
                 }
 
@@ -235,14 +252,14 @@ KCM.SimpleKCM {
                     onClicked: page.removeButton(row.index)
 
                     QQC2.ToolTip.visible: hovered
-                    QQC2.ToolTip.text: "削除"
+                    QQC2.ToolTip.text: page.tr("deleteTip")
                 }
             }
         }
 
         QQC2.Button {
             icon.name: "list-add"
-            text: "ボタンを追加"
+            text: page.tr("addBtn")
             onClicked: page.addButton()
         }
 
@@ -251,7 +268,7 @@ KCM.SimpleKCM {
 
             QQC2.Button {
                 icon.name: "document-export"
-                text: "JSONを書き出す"
+                text: page.tr("exportBtnJson")
                 onClicked: page.exportJson()
             }
 
@@ -272,7 +289,7 @@ KCM.SimpleKCM {
         parent: QQC2.Overlay.overlay
         anchors.centerIn: parent
         modal: true
-        title: page.editingIndex >= 0 ? "内容を編集 (" + Commands.typeName(page.items[page.editingIndex].type) + ")" : "内容を編集"
+        title: page.editingIndex >= 0 ? page.tr("editorTitle", Commands.typeName(page.items[page.editingIndex].type)) : page.tr("editorTitle", "")
         width: 560
         height: 420
 
@@ -282,17 +299,17 @@ KCM.SimpleKCM {
             anchors.fill: parent
             wrapMode: TextEdit.Wrap
             font.family: "monospace"
-            placeholderText: ".desktop の内容を書きます\n例:\n[Desktop Entry]\nType=Application\nName=メモ\nExec=kwrite"
+            placeholderText: page.tr("editorPlaceholder")
         }
 
         footer: QQC2.DialogButtonBox {
             QQC2.Button {
-                text: "キャンセル"
+                text: page.tr("cancelBtn")
                 onClicked: editorDialog.reject()
             }
 
             QQC2.Button {
-                text: "保存"
+                text: page.tr("saveBtn")
                 onClicked: {
                     if (page.editingIndex >= 0) {
                         page.items[page.editingIndex].content = contentArea.text;
@@ -311,6 +328,6 @@ KCM.SimpleKCM {
         wrapMode: Text.Wrap
         color: Kirigami.Theme.disabledTextColor
         font: Kirigami.Theme.smallFont
-        text: "「コマンド」は bash で実行します。アプリを起動するだけなら末尾に & を付けると終了を待ちません。「ネイティブ実行」は exec でシェルを置き換えて、書いたプログラムを直接起動します(1プログラム+引数)。「.desktop」は kioclient で起動します。ボタンの内容は「JSONを書き出す」で ~/wiz_combt_buttons.json に保存できます"
+        text: page.tr("generalFooter")
     }
 }

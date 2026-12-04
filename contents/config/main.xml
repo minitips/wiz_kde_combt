@@ -17,6 +17,10 @@
             <min>1</min>
             <max>12</max>
         </entry>
+        <entry name="language" type="String">
+            <label>表示言語(auto/jp/us)</label>
+            <default>auto</default>
+        </entry>
         <entry name="backupAuto" type="Bool">
             <label>変更したら安定版ファイルに自動上書きする</label>
             <default>false</default>
