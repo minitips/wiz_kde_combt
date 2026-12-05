@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.kirigami as Kirigami
+import "../code/Commands.js" as Commands
 import "../code/Strings.js" as Strings
 
 // 全表示(タイルの敷き詰め)。設定の列数でウィジェットの幅を割った大きさのタイルを並べる。
@@ -65,6 +66,21 @@ Item {
 
     PlasmaComponents.Menu {
         id: contextMenu
+
+        // セット1〜5(表示中のセットにチェックマーク)
+        Repeater {
+            model: Commands.setCount
+
+            PlasmaComponents.MenuItem {
+                required property int index
+
+                text: Strings.tr(root.lang, "setN", index + 1)
+                icon.name: root.setData.active === index ? "dialog-ok" : ""
+                onTriggered: root.setActive(index)
+            }
+        }
+
+        PlasmaComponents.MenuSeparator {}
 
         PlasmaComponents.MenuItem {
             visible: full.configureAction !== null

@@ -324,4 +324,60 @@ test("tr: 辞書引きと %N の置き換え、欠落時のフォールバック
     assert.equal(Strings.tr("zz", "catButtons"), "Buttons", "不明な言語は English");
 });
 
+test("setCount: 5固定", () => {
+    assert.equal(Commands.setCount, 5);
+});
+
+test("parseSets: 新形式は active+5セットで読める", () => {
+    const env = JSON.stringify({ active: 2, sets: [ [], [], [{label:"A",type:"command",color:"",content:"echo a"}], [], [] ] });
+    const d = Commands.parseSets(env, "");
+    assert.equal(d.active, 2);
+    assert.equal(d.sets.length, Commands.setCount);
+    assert.equal(d.sets[2].length, 1);
+    assert.equal(d.sets[2][0].label, "A");
+    assert.equal(d.errorId, "");
+});
+
+test("parseSets: active の範囲外は 0、足りないセットは空で補う", () => {
+    const env = JSON.stringify({ active: 9, sets: [ [], [{label:"C",type:"native",color:"",content:"konsole"}] ] });
+    const d = Commands.parseSets(env, "");
+    assert.equal(d.active, 0);
+    assert.equal(d.sets.length, Commands.setCount);
+    assert.equal(d.sets[1][0].content, "konsole");
+});
+
+test("parseSets: 旧形式(ボタン配列)はセット1へ移行", () => {
+    const d = Commands.parseSets('[{"label":"A","command":"echo a"}]', "");
+    assert.equal(d.active, 0);
+    assert.equal(d.sets[0].length, 1);
+    assert.equal(d.sets[0][0].content, "echo a");
+    for (let i = 1; i < Commands.setCount; i++) {
+        assert.equal(d.sets[i].length, 0, "セット" + (i + 1) + "は空");
+    }
+    assert.equal(d.errorId, "");
+});
+
+test("parseSets: sets が空なら旧 buttons 値から移行", () => {
+    const d = Commands.parseSets("", '[{"label":"A","command":"echo a"}]');
+    assert.equal(d.sets[0][0].label, "A");
+});
+
+test("parseSets: 新形式が壊れていれば旧値で復旧、両方壊れたらエラー", () => {
+    const ok = Commands.parseSets("{broken", '[{"label":"A","command":"echo a"}]');
+    assert.equal(ok.sets[0].length, 1);
+    assert.equal(ok.errorId, "");
+    const bad = Commands.parseSets("{broken", "{broken");
+    assert.equal(bad.errorId, "parseFailed");
+    assert.equal(bad.sets.length, Commands.setCount);
+});
+
+test("serializeSets/parseSets: 往復で一致", () => {
+    const sets = [[{label:"A",type:"command",color:"",content:"echo a"}],[],[],[],[]];
+    const json = Commands.serializeSets(1, sets);
+    assert.equal(json, '{"active":1,"sets":[[{"label":"A","type":"command","color":"","content":"echo a"}],[],[],[],[]]}');
+    const d = Commands.parseSets(json, "");
+    assert.equal(d.active, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(d.sets)), sets);
+});
+
 console.log((process.exitCode ? "FAILED" : "ALL PASSED") + " (" + passed + " cases)");

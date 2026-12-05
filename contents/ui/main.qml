@@ -13,13 +13,14 @@ PlasmoidItem {
     // 表示言語(設定の language と OS のロケールから決める。未対応言語は English)
     readonly property string lang: Strings.resolveLang(Plasmoid.configuration.language, Qt.locale().name)
 
-    // 設定の buttons はJSON文字列。変わったら(設定ダイアログのOK・適用のとき)自動上書きを判定する
-    readonly property var buttonData: Commands.parseButtons(Plasmoid.configuration.buttons)
-    readonly property var buttons: buttonData.buttons
+    // セット構造(新形式)。sets が空のときは旧 buttons の値をセット1へ移行して読む
+    readonly property var setData: Commands.parseSets(Plasmoid.configuration.sets, Plasmoid.configuration.buttons)
+    // 表示中(active)のセットのボタン一覧
+    readonly property var buttons: setData.sets[setData.active]
     // 設定が壊れているときの文言(言語は表示言語に従う)
-    readonly property string loadError: buttonData.errorId === "parseFailed"
-        ? Strings.tr(root.lang, "errParse").replace("%1", buttonData.errorDetail)
-        : buttonData.errorId === "notList" ? Strings.tr(root.lang, "errNotList") : ""
+    readonly property string loadError: setData.errorId === "parseFailed"
+        ? Strings.tr(root.lang, "errParse").replace("%1", setData.errorDetail)
+        : setData.errorId === "notList" ? Strings.tr(root.lang, "errNotList") : ""
     // 列数(1行に並べるボタンの個数)
     readonly property int gridColumns: Math.max(1, Plasmoid.configuration.columns)
 
@@ -35,13 +36,21 @@ PlasmoidItem {
     // 周期バックアップの処理中(二重に走らせないため)
     property bool cycleBusy: false
 
-    // 設定の buttons はJSON文字列。変わったら(設定ダイアログのOK・適用のとき)自動上書きを判定する
-    readonly property string buttonsJson: Plasmoid.configuration.buttons
+    // セット構造のJSON(書き換わると自動上書きを判定する)
+    readonly property string setsJson: Plasmoid.configuration.sets
 
-    onButtonsJsonChanged: {
+    onSetsJsonChanged: {
         if (backupAuto && loadError === "") {
             autoExport();
         }
+    }
+
+    // 右クリックメニューからのセット切り替え(active を書き換えるとタイルが入れ替わる)
+    function setActive(i) {
+        if (i === setData.active) {
+            return;
+        }
+        Plasmoid.configuration.sets = Commands.serializeSets(i, setData.sets);
     }
 
     // 周期バックアップの確認。5分おきに予定時刻を過ぎていないか見るので、
@@ -55,7 +64,7 @@ PlasmoidItem {
     }
 
     function autoExport() {
-        runner.runShell(Commands.autoExportCommand(Commands.serializeButtons(root.buttons)), function(result) {
+        runner.runShell(Commands.autoExportCommand(Commands.serializeSets(setData.active, setData.sets)), function(result) {
             // 成否の表示はしない(設定を閉じた直後なので静かに済ませる)
         });
     }
@@ -72,7 +81,7 @@ PlasmoidItem {
                 return;
             }
             var stamp = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss");
-            var command = Commands.cycleBackupCommand(Commands.serializeButtons(root.buttons), stamp, root.generations);
+            var command = Commands.cycleBackupCommand(Commands.serializeSets(setData.active, setData.sets), stamp, root.generations);
             runner.runShell(command, function(r) {
                 root.cycleBusy = false;
             });

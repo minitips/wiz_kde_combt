@@ -7,7 +7,7 @@
 
     <group name="General">
         <entry name="buttons" type="String">
-            <label>ボタンの一覧(JSON配列)</label>
+            <label>(移行用)ボタンの一覧(JSON配列)。0.3.0 から sets へ自動移行</label>
             <!-- XML のため、コマンド内の & は &amp; と書く -->
             <default>[{"label":"通知テスト","type":"command","color":"","content":"notify-send \"wiz コマンドボタン\" \"実行できました\""},{"label":"Dolphin","type":"command","color":"","content":"dolphin &amp;"},{"label":"Konsole","type":"command","color":"","content":"konsole &amp;"}]</default>
         </entry>
@@ -16,6 +16,10 @@
             <default>3</default>
             <min>1</min>
             <max>12</max>
+        </entry>
+        <entry name="sets" type="String">
+            <label>セット構造(active + 固定5セットのJSON)。旧 buttons は初回読み込み時にセット1へ移行</label>
+            <default></default>
         </entry>
         <entry name="language" type="String">
             <label>表示言語(auto/jp/us)</label>

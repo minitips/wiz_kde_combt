@@ -15,14 +15,19 @@ Window {
     property int passed: 0
     property int failed: 0
     property var page: null
-    // 書き出し前の内容と、読み込み確認に使う別の内容
-    readonly property string originalJson: JSON.stringify([
-        { label: "A", type: "command", color: "", content: "echo a" },
-        { label: "B", type: "desktop", color: "", content: "[Desktop Entry]\nExec=x" }
-    ])
-    readonly property string otherJson: JSON.stringify([
-        { label: "C", type: "native", color: "", content: "konsole" }
-    ])
+    // 書き出し前の内容(セット構造の envelope)と、読み込み確認に使う別の内容
+    readonly property string originalJson: JSON.stringify({ active: 0, sets: [
+        [
+            { label: "A", type: "command", color: "", content: "echo a" },
+            { label: "B", type: "desktop", color: "", content: "[Desktop Entry]\nExec=x" }
+        ],
+        [], [], [], []
+    ]})
+    readonly property string otherJson: JSON.stringify({ active: 1, sets: [
+        [],
+        [ { label: "C", type: "native", color: "", content: "konsole" } ],
+        [], [], []
+    ]})
 
     function fail(message) {
         throw new Error(message);
@@ -138,7 +143,8 @@ Window {
             return;
         }
         test.page = component.createObject(test.contentItem, {
-            cfg_buttons: test.originalJson,
+            cfg_sets: test.originalJson,
+            cfg_buttons: "[]",
             cfg_columns: 3,
             // 試験では日本語表示を固定する
             cfg_language: "jp"
@@ -172,7 +178,7 @@ Window {
                         ok(xhr.responseText === test.originalJson, "内容一致");
                     });
                     // 読み込み試験のために、今は別の内容に差し替えておく
-                    test.page.cfg_buttons = test.otherJson;
+                    test.page.cfg_sets = test.otherJson;
                     test.next();
                 };
                 xhr.send();
@@ -184,7 +190,7 @@ Window {
             b2.clicked();
             waitForStatus("読み込みで元の内容に戻る", function() {
                 ok(test.findStatus().indexOf("読み込みました") >= 0, "状態表示: " + test.findStatus());
-                ok(test.page.cfg_buttons === test.originalJson, "内容が復元される");
+                ok(test.page.cfg_sets === test.originalJson, "内容が復元される");
             });
             break;
         case 3:

@@ -30,22 +30,11 @@ function typeName(type) {
     return types[typeIndex(type)].name;
 }
 
-// 設定の buttons(JSON文字列)をボタン一覧にする。
-// 戻り値は { buttons: [...], errorId, errorDetail }。
-// errorId: ""(正常) / "parseFailed"(JSONが壊れている) / "notList"(一覧ではない)。
-// 文言は言語によって変わるため、ここでは言語に中立な識別子だけを返す。
-// 内容が空のボタンも、設定画面で編集中のものを消さないためにそのまま残す
-function parseButtons(json) {
-    var list;
-    try {
-        list = JSON.parse(json);
-    } catch (e) {
-        return { buttons: [], errorId: "parseFailed", errorDetail: e.message };
-    }
-    if (!Array.isArray(list)) {
-        return { buttons: [], errorId: "notList", errorDetail: "" };
-    }
+// セット数(右クリックメニューから切り替える固定セットの数)
+var setCount = 5;
 
+// ボタンの生リストを正規化する(鍵の順序を固定して、保存形式のブレを防ぐ)
+function normalizeButtons(list) {
     var buttons = [];
     for (var i = 0; i < list.length; i++) {
         var b = list[i];
@@ -73,12 +62,71 @@ function parseButtons(json) {
             content: content
         });
     }
-    return { buttons: buttons, errorId: "", errorDetail: "" };
+    return buttons;
+}
+
+// 設定の buttons(JSON文字列)をボタン一覧にする。
+// 戻り値は { buttons: [...], errorId, errorDetail }。
+// errorId: ""(正常) / "parseFailed"(JSONが壊れている) / "notList"(一覧ではない)。
+// 文言は言語によって変わるため、ここでは言語に中立な識別子だけを返す。
+// 内容が空のボタンも、設定画面で編集中のものを消さないためにそのまま残す
+function parseButtons(json) {
+    var list;
+    try {
+        list = JSON.parse(json);
+    } catch (e) {
+        return { buttons: [], errorId: "parseFailed", errorDetail: e.message };
+    }
+    if (!Array.isArray(list)) {
+        return { buttons: [], errorId: "notList", errorDetail: "" };
+    }
+    return { buttons: normalizeButtons(list), errorId: "", errorDetail: "" };
 }
 
 // ボタン一覧を設定や書き出しに使うJSON文字列にする
 function serializeButtons(buttons) {
     return JSON.stringify(buttons);
+}
+
+// ===== セット(active + 固定5セット)の読み書き =====
+
+// sets 構造(JSON文字列)または旧 buttons(JSON文字列)を正規化して読む。
+// 戻り値: { active: 0-4, sets: [[buttons]x5], errorId, errorDetail }
+// - 新形式: {"active":n,"sets":[[...],[...],...]}(sets は setCount 本に満たなければ伸ばす)
+// - 旧形式: ボタン配列そのもの、または旧 buttons の値 → セット1 へ移行(残りは空)
+// - 新形式が壊れていて旧値が読める場合は旧値で復旧する(二重壊れのときだけ errorId が入る)
+function parseSets(json, legacyButtonsJson) {
+    var data = null;
+    if (json !== undefined && json !== null && String(json).trim() !== "") {
+        try {
+            data = JSON.parse(json);
+        } catch (e) {
+            data = null;
+        }
+    }
+    if (data !== null && typeof data === "object" && !Array.isArray(data) && Array.isArray(data.sets)) {
+        var sets = [];
+        for (var i = 0; i < setCount; i++) {
+            var arr = Array.isArray(data.sets[i]) ? data.sets[i] : [];
+            sets.push(normalizeButtons(arr));
+        }
+        var active = typeof data.active === "number" && data.active >= 0 && data.active < setCount
+            ? Math.floor(data.active) : 0;
+        return { active: active, sets: sets, errorId: "", errorDetail: "" };
+    }
+    // 旧形式: ボタン配列そのもの、または旧 buttons 値をセット1へ移行する
+    var legacyJson = Array.isArray(data) ? JSON.stringify(data) : (legacyButtonsJson || "[]");
+    var legacy = parseButtons(legacyJson);
+    var migrated = [];
+    for (var j = 0; j < setCount; j++) {
+        migrated.push(j === 0 ? legacy.buttons : []);
+    }
+    return { active: 0, sets: migrated, errorId: legacy.errorId, errorDetail: legacy.errorDetail };
+}
+
+// sets 構造を保存・書き出し用のJSON文字列にする
+function serializeSets(active, sets) {
+    return JSON.stringify({ active: active, sets: sets });
 }
 
 // コマンドが実行できる形になっているか(内容が空でなければよい)

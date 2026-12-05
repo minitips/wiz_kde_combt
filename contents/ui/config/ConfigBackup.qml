@@ -14,6 +14,7 @@ KCM.SimpleKCM {
     id: page
 
     property string cfg_buttons
+    property string cfg_sets
     property int cfg_columns
     property string cfg_language: "auto"
 
@@ -41,11 +42,12 @@ KCM.SimpleKCM {
         statusLabel.color = isError ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor;
     }
 
-    // 現在のボタン一覧をファイルに書き出す。日時付きのバックアップも同時に作る
+    // 現在のセット構造(5セット全部)をファイルに書き出す。日時付きのバックアップも同時に作る
     function exportJson() {
         page.exportSeq++;
+        var d = Commands.parseSets(page.cfg_sets, page.cfg_buttons);
         var command = "f=" + page.exportPath + "; "
-            + "printf '%s' " + Commands.shellQuote(page.cfg_buttons) + " > \"$f\"; "
+            + "printf '%s' " + Commands.shellQuote(Commands.serializeSets(d.active, d.sets)) + " > \"$f\"; "
             + "cp -f \"$f\" \"$HOME/wiz_combt_buttons_$(date +%Y%m%d-%H%M%S).json\"";
         runner.run(Commands.buildSource(command, page.exportSeq), function(result) {
             if (Commands.isOk(result)) {
@@ -56,7 +58,8 @@ KCM.SimpleKCM {
         });
     }
 
-    // 書き出したファイルを読み込み、ボタン一覧を戻す
+    // 書き出したファイルを読み込み、セット構造を戻す。
+    // 旧形式(ボタン配列だけ)のファイルは「セット1への取り込み」として扱う
     function importJson() {
         page.exportSeq++;
         runner.run(Commands.buildSource("cat " + page.exportPath, page.exportSeq), function(result) {
@@ -64,7 +67,7 @@ KCM.SimpleKCM {
                 page.setStatus(page.tr("importFail").replace("%1", Commands.summaryLine(result)), true);
                 return;
             }
-            var parsed = Commands.parseButtons(result.stdout);
+            var parsed = Commands.parseSets(result.stdout, "");
             var detail = "";
             if (parsed.errorId !== "") {
                 detail = parsed.errorId === "parseFailed"
@@ -73,13 +76,17 @@ KCM.SimpleKCM {
                 page.setStatus(page.tr("importBad").replace("%1", detail), true);
                 return;
             }
-            if (parsed.buttons.length === 0) {
+            var total = 0;
+            for (var i = 0; i < parsed.sets.length; i++) {
+                total += parsed.sets[i].length;
+            }
+            if (total === 0) {
                 page.setStatus(page.tr("importEmpty"), true);
                 return;
             }
-            // ボタンページは設定ダイアログが値を渡してくれるので、cfg_buttons を差し替えるだけで戻る
-            page.cfg_buttons = Commands.serializeButtons(parsed.buttons);
-            page.setStatus(page.tr("importOk").replace("%1", parsed.buttons.length), false);
+            // ボタンページは設定ダイアログが値を渡してくれるので、cfg_sets を差し替えるだけで戻る
+            page.cfg_sets = Commands.serializeSets(parsed.active, parsed.sets);
+            page.setStatus(page.tr("importOk").replace("%1", total), false);
         });
     }
 

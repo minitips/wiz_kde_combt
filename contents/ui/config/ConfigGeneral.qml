@@ -13,13 +13,17 @@ KCM.SimpleKCM {
     id: page
 
     property string cfg_buttons
+    property string cfg_sets
     property int cfg_columns
     property string cfg_language: "auto"
 
-    // 編集中のボタン一覧。書き換えたら sync() で cfg_buttons に反映する
+    // 編集中のセット(0-4)。右クリックメニューで切り替える5セットのどれを編集するか
+    property int editSet: 0
+
+    // 編集中のボタン一覧(= 選択したセットの中身)。書き換えたら sync() で cfg_sets に反映する
     property var items: []
     property string loadError: ""
-    // 最後に cfg_buttons と同期した内容。これと違う値が外から来たときだけ読み込み直す
+    // 最後に cfg_sets と同期した内容。これと違う値が外から来たときだけ読み込み直す
     property string syncedJson
     // 簡易エディターで編集中のボタンの位置(-1 = 閉じている)
     property int editingIndex: -1
@@ -55,6 +59,15 @@ KCM.SimpleKCM {
         { id: "desktop", name: page.tr("typeDesktop") }
     ]
 
+    // セットの選択肢(1〜5。表示名は言語に従う)
+    readonly property var setOptions: {
+        var opts = [];
+        for (var i = 1; i <= Commands.setCount; i++) {
+            opts.push({ id: i, name: page.tr("setN", i) });
+        }
+        return opts;
+    }
+
     function typeName(id) {
         var list = page.typeOptions;
         for (var i = 0; i < list.length; i++) {
@@ -66,11 +79,6 @@ KCM.SimpleKCM {
     }
 
     Component.onCompleted: load()
-    onCfg_buttonsChanged: {
-        if (cfg_buttons !== page.syncedJson) {
-            load();
-        }
-    }
 
     // Commands.js は言語に中立な識別子を返すので、ここで文言に直す
     function errorText(parsed) {
@@ -84,18 +92,29 @@ KCM.SimpleKCM {
     }
 
     function load() {
-        var parsed = Commands.parseButtons(cfg_buttons);
-        page.items = parsed.buttons;
-        page.loadError = errorText(parsed);
-        page.syncedJson = cfg_buttons;
+        var d = Commands.parseSets(page.cfg_sets, page.cfg_buttons);
+        page.items = d.sets[page.editSet];
+        page.loadError = errorText(d);
+        page.syncedJson = page.cfg_sets;
     }
 
-    // 編集中の一覧を設定に書き出す。items 自体は差し替えないので、入力中の欄は作り直されない
+    // 編集中のセットを items で差し替えて sets 全体を設定に書き出す。
+    // items 自体は差し替えないので、入力中の欄は作り直されない
     function sync() {
-        page.syncedJson = Commands.serializeButtons(page.items);
+        var d = Commands.parseSets(page.cfg_sets, page.cfg_buttons);
+        d.sets[page.editSet] = page.items;
+        page.syncedJson = Commands.serializeSets(page.editSet, d.sets);
         page.loadError = "";
-        page.cfg_buttons = page.syncedJson;
+        page.cfg_sets = page.syncedJson;
     }
+
+    onCfg_setsChanged: {
+        if (cfg_sets !== page.syncedJson) {
+            load();
+        }
+    }
+
+    onEditSetChanged: load()
 
     function addButton() {
         var next = page.items.slice();
@@ -158,6 +177,31 @@ KCM.SimpleKCM {
 
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing
+
+        RowLayout {
+            Layout.fillWidth: true
+
+            QQC2.Label {
+                text: page.tr("editSetLabel")
+            }
+
+            QQC2.ComboBox {
+                textRole: "name"
+                model: page.setOptions
+                currentIndex: page.editSet
+                onActivated: function(newIndex) {
+                    page.editSet = newIndex;
+                }
+            }
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Kirigami.Theme.disabledTextColor
+                font: Kirigami.Theme.smallFont
+                text: page.tr("setEditNote")
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true

@@ -71,6 +71,12 @@ Window {
         return findAll(test.page, function(o) { return o instanceof QQC2.ComboBox && o.count === 3; });
     }
 
+    // 編集するセットの選択肢(選択肢が5個のコンボボックス)
+    function setCombo() {
+        var list = findAll(test.page, function(o) { return o instanceof QQC2.ComboBox && o.count === 5; });
+        return list.length >= 1 ? list[0] : null;
+    }
+
 
     function visibleContentFields() {
         return findAll(test.page, function(o) {
@@ -94,9 +100,16 @@ Window {
         }
         // 設定ダイアログと同じように、cfg_ の値を作成時に渡す
         test.page = component.createObject(test.contentItem, {
+            cfg_sets: JSON.stringify({ active: 0, sets: [
+                [
+                    { label: "A", type: "command", color: "", content: "echo a" },
+                    { label: "B", type: "desktop", color: "", content: "" }
+                ],
+                [ { label: "C", type: "native", color: "", content: "konsole" } ],
+                [], [], []
+            ]}),
             cfg_buttons: JSON.stringify([
-                { label: "A", type: "command", color: "", content: "echo a" },
-                { label: "B", type: "desktop", color: "", content: "" }
+                { label: "A", type: "command", color: "", content: "echo a" }
             ]),
             cfg_columns: 3,
             // 試験では日本語表示を固定する(オフスクリーンのシステムロケールに依存しないため)
@@ -132,7 +145,7 @@ Window {
             combos[0].activated(2);
             eq(test.visibleContentFields().length, 0, "1行欄が隠れる");
             eq(test.visibleEditButtons().length, 2, "編集ボタンが増える");
-            ok(String(page.cfg_buttons).indexOf("\"type\":\"desktop\"") >= 0, "設定に反映される");
+            eq(JSON.parse(page.cfg_sets).sets[0][0].type, "desktop", "設定に反映される");
         });
 
         check("簡易エディターで保存すると先頭行の表示に反映される", function() {
@@ -157,6 +170,28 @@ Window {
             eq(fields.length, 1, "1行欄が戻る");
             eq(fields[0].text, "[Desktop Entry]\nType=Application\nExec=echo hi", "エディターで保存した内容が入る");
             eq(test.visibleEditButtons().length, 1, "編集ボタンが1つに戻る");
+        });
+
+        check("セットの選択肢で編集対象を切り替えられる", function() {
+            var sc = test.setCombo();
+            ok(sc !== null, "セットの選択肢がある");
+            eq(sc.currentIndex, 0, "編集対象はセット1");
+            sc.activated(1);
+            var fields = test.visibleContentFields();
+            eq(fields.length, 1, "セット2の1行欄");
+            eq(fields[0].text, "konsole", "セット2の内容(C)が入る");
+            eq(JSON.parse(page.cfg_sets).sets[0].length, 2, "セット1は無傷");
+            sc.activated(0);
+            eq(test.visibleContentFields().length, 1, "セット1に戻る");
+        });
+
+        check("セット2への追加は cfg_sets の該当セットに入る", function() {
+            var sc = test.setCombo();
+            sc.activated(1);
+            page.addButton();
+            eq(JSON.parse(page.cfg_sets).sets[1].length, 2, "セット2に追加される(C + 空欄)");
+            sc.activated(0);
+            eq(JSON.parse(page.cfg_sets).sets[0].length, 2, "セット1は無傷");
         });
 
         test.finish();
