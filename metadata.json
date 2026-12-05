@@ -11,7 +11,7 @@
         "Category": "Utilities",
         "Description": "Register terminal commands as tile buttons and run them with one click (wiz command buttons)",
         "Description[ja]": "ターミナルコマンドをタイル型ボタンに登録して、ワンクリックで実行します。wiz コマンドボタン",
-        "Icon": "utilities-terminal",
+        "Icon": "/images/icon.png",
         "Id": "wiz.kde.combt",
         "Keywords": [
             "コマンド",
@@ -28,7 +28,7 @@
         "License": "GPL-2.0+",
         "Name": "wiz_Command Buttons",
         "Name[ja]": "wiz_コマンドボタン",
-        "Version": "0.1.0",
+        "Version": "0.2.0",
         "Website": "https://github.com/minitips/wiz_kde_combt"
     },
     "X-Plasma-API-Minimum-Version": "6.0",

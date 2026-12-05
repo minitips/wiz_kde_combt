@@ -5,3 +5,4 @@ __pycache__/
 
 # ストア用パッケージ(アップロード時に dist/ から取得)
 dist/
+dist-dev/
