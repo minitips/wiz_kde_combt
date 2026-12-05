@@ -380,4 +380,45 @@ test("serializeSets/parseSets: 往復で一致", () => {
     assert.deepEqual(JSON.parse(JSON.stringify(d.sets)), sets);
 });
 
+test("cleanExec: フィールドコードを取り除く", () => {
+    assert.equal(Commands.cleanExec("drawy %f"), "drawy");
+    assert.equal(Commands.cleanExec("code --new-window %U"), "code --new-window");
+    assert.equal(Commands.cleanExec("kwrite %F  "), "kwrite");
+    assert.equal(Commands.cleanExec("%f"), "");
+    assert.equal(Commands.cleanExec(""), "");
+});
+
+test("scanAppsCommand: .desktop を列挙するコマンドになっている(実シェルで検証)", () => {
+    const cmd = Commands.scanAppsCommand();
+    assert.ok(cmd.indexOf("/usr/share/applications") >= 0, "システム領域を含む");
+    assert.ok(cmd.indexOf(".local/share/applications") >= 0, "ユーザー領域を含む");
+    const out = shRun(cmd);
+    assert.match(out, /\.desktop\tName\t/m, "Name が TSV で返る");
+    assert.match(out, /\.desktop\tExec\t/m, "Exec が TSV で返る");
+});
+
+test("parseAppList: TSVを解析し、NoDisplay/空実行を除外、後勝ちで上書き、name順", () => {
+    const out = [
+        "/usr/share/applications/a.desktop\tName\tAppA",
+        "/usr/share/applications/a.desktop\tExec\ta-run %f",
+        "/usr/share/applications/hidden.desktop\tName\tHidden",
+        "/usr/share/applications/hidden.desktop\tExec\thidden",
+        "/usr/share/applications/hidden.desktop\tNoDisplay\ttrue",
+        "/usr/share/applications/nolaunch.desktop\tName\tNoLaunch",
+        "/usr/share/applications/nolaunch.desktop\tExec\t%k",
+        "/home/st/.local/share/applications/a.desktop\tName\tAppA-user",
+        "/home/st/.local/share/applications/a.desktop\tExec\ta-run-user",
+    ].join("\n");
+    const apps = Commands.parseAppList(out);
+    const ids = apps.map(a => a.id);
+    assert.ok(ids.indexOf("a") >= 0, "a は残る");
+    assert.ok(ids.indexOf("hidden") < 0, "NoDisplay は除外");
+    assert.ok(ids.indexOf("nolaunch") < 0, "実行コマンドが空になるものは除外");
+    const a = apps.find(x => x.id === "a");
+    assert.equal(a.name, "AppA-user", "ユーザー領域で上書き");
+    assert.equal(a.exec, "a-run-user", "フィールドコードが除かれる");
+    const names = apps.map(x => x.name);
+    assert.deepEqual(names, names.slice().sort(), "name 順にソート");
+});
+
 console.log((process.exitCode ? "FAILED" : "ALL PASSED") + " (" + passed + " cases)");

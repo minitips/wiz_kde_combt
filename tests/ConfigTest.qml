@@ -194,6 +194,34 @@ Window {
             eq(JSON.parse(page.cfg_sets).sets[0].length, 2, "セット1は無傷");
         });
 
+        check("exec用アプリ検索: 絞り込みと選択で内容に入る", function() {
+            test.setCombo().activated(1);           // 編集対象をセット2へ
+            page.addButton();                       // 空行を追加
+            var combos = test.typeCombos();
+            combos[combos.length - 1].activated(1); // 追加行をネイティブへ
+            // スキャンを不要にするため、偽のアプリ一覧を注入
+            page.appList = [
+                { name: "DestTop", exec: "desttop %f", id: "desttop" },
+                { name: "Other", exec: "other --flag", id: "other" }
+            ];
+            page.openAppSearch(page.items.length - 1);
+            var fields = test.findAll(page, function(o) {
+                return o instanceof QQC2.TextField && String(o.placeholderText).indexOf("名前・") === 0;
+            });
+            eq(fields.length, 1, "検索欄がある");
+            fields[0].text = "dest";
+            var targets = test.findAll(page, function(o) {
+                return o instanceof QQC2.ItemDelegate && String(o.text).indexOf("DestTop") >= 0;
+            });
+            eq(targets.length, 1, "dest で DestTop に絞り込まれる(Other は消える)");
+            targets[0].clicked();
+            var s = JSON.parse(page.cfg_sets);
+            var row = s.sets[1][s.sets[1].length - 1];
+            eq(row.content, "desttop", "選択で実行コマンドが入る(フィールドコード除去)");
+            eq(row.label, "DestTop", "名前が空ならアプリ名が入る");
+            test.setCombo().activated(0);
+        });
+
         test.finish();
     }
 

@@ -34,6 +34,11 @@ KCM.SimpleKCM {
     // 表示に関わる書き換えのたびに進めて、束縛を作り直させる
     property int rev: 0
 
+    // アプリ検索(exec 用)。インストール済み .desktop の一覧キャッシュ
+    property var appList: []
+    // アプリ検索ダイアログで反映する行(-1 = 閉じている)
+    property int appRow: -1
+
     // 文字列を現在の言語で引く(cfg_language の変化で束縛が作り直される)
     function tr(key) {
         var args = [Strings.resolveLang(page.cfg_language, Qt.locale().name), key]
@@ -78,7 +83,54 @@ KCM.SimpleKCM {
         return id;
     }
 
-    Component.onCompleted: load()
+    Component.onCompleted: {
+        load();
+        scanApps();
+    }
+
+    // インストール済みアプリの一覧を取り直す(結果は appList へ)
+    function scanApps() {
+        page.exportSeq++;
+        exporter.run(Commands.buildSource(Commands.scanAppsCommand(), page.exportSeq), function(result) {
+            page.appList = Commands.parseAppList(result.stdout);
+        });
+    }
+
+    // アプリ検索ダイアログを開く(対象は index 番目のボタン)
+    function openAppSearch(index) {
+        page.appRow = index;
+        appSearchField.text = "";
+        if (page.appList.length === 0) {
+            scanApps();
+        }
+        appSearchDialog.open();
+    }
+
+    // 検索ダイアログで選んだアプリを実行コマンドとして反映する。
+    // 名前が空欄のときはアプリ名も入れる
+    function pickApp(app) {
+        page.items[page.appRow].content = Commands.cleanExec(app.exec);
+        if (page.items[page.appRow].label === "") {
+            page.items[page.appRow].label = app.name;
+        }
+        page.rev++;
+        page.sync();
+        appSearchDialog.close();
+    }
+
+    // 検索語で絞り込んだアプリ一覧(検索欄・一覧の変化で作り直される)
+    readonly property var filteredApps: {
+        var f = appSearchField.text.toLowerCase();
+        var out = [];
+        for (var i = 0; i < page.appList.length && out.length < 30; i++) {
+            var a = page.appList[i];
+            var hay = (a.name + " " + a.exec + " " + a.id).toLowerCase();
+            if (f === "" || hay.indexOf(f) >= 0) {
+                out.push(a);
+            }
+        }
+        return out;
+    }
 
     // Commands.js は言語に中立な識別子を返すので、ここで文言に直す
     function errorText(parsed) {
@@ -289,6 +341,16 @@ KCM.SimpleKCM {
                     }
                 }
 
+                QQC2.ToolButton {
+                    // exec 用: インストール済みアプリから選んで内容に入れる
+                    visible: row.rowType === "native"
+                    icon.name: "system-search"
+                    onClicked: page.openAppSearch(row.index)
+
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.text: page.tr("appTip")
+                }
+
                 RowLayout {
                     // 「.desktop」の種類は複数行になるので簡易エディターで編集する
                     visible: row.rowType === "desktop"
@@ -379,6 +441,71 @@ KCM.SimpleKCM {
                         page.sync();
                     }
                     editorDialog.accept();
+                }
+            }
+        }
+    }
+
+    QQC2.Dialog {
+        // exec 用: インストール済みアプリを検索して選ぶダイアログ
+        id: appSearchDialog
+
+        parent: QQC2.Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        title: page.tr("appDialogTitle")
+        width: 520
+        height: 460
+
+        ColumnLayout {
+            anchors.fill: parent
+
+            QQC2.TextField {
+                id: appSearchField
+
+                Layout.fillWidth: true
+                placeholderText: page.tr("appSearchPh")
+            }
+
+            QQC2.Label {
+                visible: page.filteredApps.length === 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Kirigami.Theme.disabledTextColor
+                text: page.tr("appSearchEmpty")
+            }
+
+            QQC2.ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                ListView {
+                    model: page.filteredApps
+
+                    delegate: QQC2.ItemDelegate {
+                        required property var modelData
+
+                        text: modelData.name
+                        width: ListView.view ? ListView.view.width : 0
+                        onClicked: page.pickApp(modelData)
+
+                        contentItem: ColumnLayout {
+                            spacing: 0
+
+                            QQC2.Label {
+                                text: modelData.name
+                                font.bold: true
+                            }
+
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                text: modelData.exec
+                                elide: Text.ElideRight
+                                color: Kirigami.Theme.disabledTextColor
+                                font: Kirigami.Theme.smallFont
+                            }
+                        }
+                    }
                 }
             }
         }

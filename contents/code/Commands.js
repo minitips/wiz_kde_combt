@@ -129,6 +129,64 @@ function serializeSets(active, sets) {
     return JSON.stringify({ active: active, sets: sets });
 }
 
+// ===== インストール済みアプリ検索(exec 用) =====
+
+// インストール済みアプリ(.desktop)を列挙するシェルコマンド。
+// 出力は 1行=「デスクトップファイルのパス \t 項目名 \t 値」の TSV
+function scanAppsCommand() {
+    return "grep -H -m1 -E '^(Name|Exec|NoDisplay)=' "
+        + "'/usr/share/applications'/*.desktop '/usr/local/share/applications'/*.desktop "
+        + "'$HOME/.local/share/applications'/*.desktop 2>/dev/null "
+        + "| sed -E 's#(/[^:]+\\.desktop):([A-Za-z]+)=#\\1\\t\\2\\t#'";
+}
+
+// .desktop の Exec= 行から実行コマンドを組み立てる(フィールドコード %f 等を取り除く)
+function cleanExec(execLine) {
+    var s = String(execLine || "");
+    s = s.replace(/%[a-zA-Z]/g, "");
+    s = s.replace(/\s+/g, " ").trim();
+    return s;
+}
+
+// スキャン結果(TSV)をアプリ一覧にする。
+// 各要素は { name, exec, id }。NoDisplay のものや実行コマンドが空のものは除外し、
+// 同じ id は後から読んだもの(ユーザー領域)で上書きする。name 順にソートして返す
+function parseAppList(stdout) {
+    var byId = {};
+    var lines = String(stdout || "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var parts = lines[i].split("\t");
+        if (parts.length < 3) {
+            continue;
+        }
+        var path = parts[0];
+        var key = parts[1];
+        var value = parts.slice(2).join("\t");
+        var id = path.substring(path.lastIndexOf("/") + 1).replace(/\.desktop$/, "");
+        var app = byId[id] || (byId[id] = { name: "", exec: "", id: id, hidden: false });
+        if (key === "Name") {
+            app.name = value;
+        } else if (key === "Exec") {
+            app.exec = value;
+        } else if (key === "NoDisplay") {
+            app.hidden = value.toLowerCase() === "true";
+        }
+    }
+    var apps = [];
+    for (var id2 in byId) {
+        var a = byId[id2];
+        a.exec = cleanExec(a.exec);
+        if (a.hidden || a.exec === "") {
+            continue;
+        }
+        apps.push(a);
+    }
+    apps.sort(function(x, y) {
+        return x.name < y.name ? -1 : x.name > y.name ? 1 : 0;
+    });
+    return apps;
+}
+
 // コマンドが実行できる形になっているか(内容が空でなければよい)
 function isRunnable(button) {
     return typeof button.content === "string" && button.content.trim() !== "";
