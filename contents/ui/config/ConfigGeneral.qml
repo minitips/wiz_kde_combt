@@ -151,11 +151,11 @@ KCM.SimpleKCM {
     }
 
     // 編集中のセットを items で差し替えて sets 全体を設定に書き出す。
-    // items 自体は差し替えないので、入力中の欄は作り直されない
+    // 表示中(active)は変えずに維持する。items 自体は差し替えないので、入力中の欄は作り直されない
     function sync() {
         var d = Commands.parseSets(page.cfg_sets, page.cfg_buttons);
         d.sets[page.editSet] = page.items;
-        page.syncedJson = Commands.serializeSets(page.editSet, d.sets);
+        page.syncedJson = Commands.serializeSets(d.active, d.sets);
         page.loadError = "";
         page.cfg_sets = page.syncedJson;
     }
