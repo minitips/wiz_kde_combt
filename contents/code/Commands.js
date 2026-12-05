@@ -132,9 +132,10 @@ function serializeSets(active, sets) {
 // ===== インストール済みアプリ検索(exec 用) =====
 
 // インストール済みアプリ(.desktop)を列挙するシェルコマンド。
-// 出力は 1行=「デスクトップファイルのパス \t 項目名 \t 値」の TSV
+// 出力は 1行=「デスクトップファイルのパス \t 項目名 \t 値」の TSV。
+// -m1 を付けるとファイルごとに最初の1行(Name など)しか取れず Exec を取りこぼすため、全項行を取る
 function scanAppsCommand() {
-    return "grep -H -m1 -E '^(Name|Exec|NoDisplay)=' "
+    return "grep -H -E '^(Name|Exec|NoDisplay)=' "
         + "'/usr/share/applications'/*.desktop '/usr/local/share/applications'/*.desktop "
         + "'$HOME/.local/share/applications'/*.desktop 2>/dev/null "
         + "| sed -E 's#(/[^:]+\\.desktop):([A-Za-z]+)=#\\1\\t\\2\\t#'";
