@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>単機能サンプル集 | wiz コマンドボタン</title>
+<link rel="stylesheet" href="help.css">
+<style>
+.layout { max-width: 1080px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: 220px 1fr; gap: 30px; }
+@media (max-width: 780px) {
+    .layout { grid-template-columns: 1fr; gap: 0; }
+    .side { border-right: none; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+    .side ul { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+    main.side-main { padding-left: 0; }
+}
+.side { padding: 28px 18px 28px 0; border-right: 1px solid var(--line); }
+.side h2 { font-size: 13px; color: var(--sub); margin: 18px 0 6px; padding-left: 0; border: none; }
+.side ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.side li a, .side li span {
+    display: block; padding: 5px 10px; border-radius: 4px;
+    text-decoration: none; color: var(--text);
+}
+.side li a:hover { background: #f0ede6; }
+.side li span.here { background: #fff7ea; border-left: 3px solid var(--accent); font-weight: bold; }
+.side li span.soon { color: var(--sub); }
+.side li span.soon::after { content: " (準備中)"; font-size: 12px; }
+main.side-main { padding: 28px 0 0 26px; min-width: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.card h3 { margin: 0 0 6px; font-size: 15px; font-family: "Noto Sans Mono CJK JP", Consolas, monospace; }
+.card p { margin: 0 0 6px; font-size: 14px; color: var(--text); }
+.card .why { font-size: 13px; color: var(--sub); }
+.card .dl { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: bold; }
+h1 { font-size: 26px; margin: 10px 0 8px; }
+.cmd {
+    display: block; background: #2f3437; color: #e8e8e3;
+    padding: 9px 14px; border-radius: 6px; margin: 8px 0 2px;
+    font-family: "Noto Sans Mono CJK JP", Consolas, monospace;
+    font-size: 13px; white-space: pre-wrap; word-break: break-all;
+    user-select: all; cursor: text;
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+    <div class="wrap">
+        <a class="site" href="index.html">wiz コマンドボタン</a>
+        <span class="lang"><a href="help.html">ヘルプ</a> | サンプル集</span>
+    </div>
+</header>
+
+<div class="layout">
+    <aside class="side">
+        <h2>ページ</h2>
+        <ul>
+            <li><a href="index.html">トップ</a></li>
+            <li><a href="help.html">ヘルプ</a></li>
+            <li><span class="here">サンプル一覧</span></li>
+        </ul>
+        <h2>生成器</h2>
+        <ul>
+            <li><a href="generator.html">サイトメニュー</a></li>
+            <li><span class="soon">タイマー</span></li>
+            <li><span class="soon">クリップボード整形</span></li>
+        </ul>
+        <h2>リンク</h2>
+        <ul>
+            <li><a href="https://store.kde.org/p/2383452" target="_blank" rel="noopener">KDE Store</a></li>
+            <li><a href="https://github.com/minitips/wiz_kde_combt/issues" target="_blank" rel="noopener">不具合報告</a></li>
+        </ul>
+    </aside>
+
+    <main class="side-main">
+
+    <h1>単機能サンプル集</h1>
+    <p>スクリプト種類でそのまま使える、1ファイル完結のサンプル集です。ダウンロードして、ウィジェット設定の<b>スクリプト行にドラッグ&amp;ドロップ</b>すれば登録できます(<code>~/wiz_combt_scripts</code> へ取り込まれます)。</p>
+    <p class="note">中身はただの Python ファイルなので、取り込んだ後に「内容を編集…」で自由に書き換えて自分の機能にできます。</p>
+
+    <div class="cards">
+
+        <div class="card">
+            <h3>open_translate.py</h3>
+            <p>翻訳サイト(Google 翻訳)をブラウザで開く。コンソールは出ません。</p>
+            <p class="why">見本: 一発起動の最小型</p>
+            <a class="dl" href="samples/open_translate.py" download>この .py をダウンロード</a>
+        </div>
+
+        <div class="card">
+            <h3>clip_test.py</h3>
+            <p>コンソールを開いて、クリップボードの値とテストワード(WIZ-OK)を表示します。</p>
+            <p class="why">見本: クリップボードを取り込む最小型</p>
+            <a class="dl" href="samples/clip_test.py" download>この .py をダウンロード</a>
+        </div>
+
+        <div class="card">
+            <h3>clip_paste.py</h3>
+            <p>クリップボードのコマンドを貼り付いた状態でコンソールを開きます。Enter で実行、貼り付いた行はそのまま編集できます。</p>
+            <p class="why">見本: 「貼り付けて確認してから実行」の待機状態</p>
+            <a class="dl" href="samples/clip_paste.py" download>この .py をダウンロード</a>
+        </div>
+
+        <div class="card">
+            <h3>clip_run.py</h3>
+            <p>クリップボードの中身を表示し、編集してからコマンドとして実行します。</p>
+            <p class="why">見本: クリップボードを取り込む「実行前の確認」</p>
+            <a class="dl" href="samples/clip_run.py" download>この .py をダウンロード</a>
+        </div>
+
+        <div class="card">
+            <h3>site_menu.py</h3>
+            <p>サイト一覧を番号で選んでブラウザで開きます。一覧はファイルの上部に書いて追加・削除できます(専用の<a href="generator.html">ジェネレーター</a>もあります)。</p>
+            <p class="why">見本: 1ボタンで複数の行先を持つメニュー</p>
+            <a class="dl" href="samples/site_menu.py" download>この .py をダウンロード</a>
+        </div>
+
+        <div class="card">
+            <h3>clip_tidy.py</h3>
+            <p>クリップボードのテキストから 余分な空白・全角空白・行末の空白・連続する空行 を取り除いて、クリップボードに戻します。</p>
+            <p class="why">見本: データを加工して返す(tidy() が自分のルールに書き換える箇所)</p>
+            <a class="dl" href="samples/clip_tidy.py" download>この .py をダウンロード</a>
+        </div>
+
+        <div class="card">
+            <h3>timer.py</h3>
+            <p>分数と内容を入れると、カウントダウンを表示しながら待機し、時間になったらデスクトップに通知します。</p>
+            <p class="why">見本: 窓を開いたまま待機する「待機状態」</p>
+            <a class="dl" href="samples/timer.py" download>この .py をダウンロード</a>
+        </div>
+
+    </div>
+
+    <h2>コマンドで登録するサンプル</h2>
+    <p>こちらはスクリプトではなく、<b>種類「コマンド」の行にそのまま貼り付けて使う</b>一行コマンドです。困ったときのリセット用。</p>
+
+    <div class="cards">
+
+        <div class="card">
+            <h3>管理者認証のリセット</h3>
+            <p>インストール時などの管理者認証(パスワード入力)が呼び出されなくなったときに、認証エージェントを再起動します。</p>
+            <code class="cmd">exec /usr/lib/polkit-kde-authentication-agent-1</code>
+            <p class="why">種類「コマンド」で登録。末尾に &amp; を付ける形でも動く環境もありますが、exec 形(この形)が確実です。</p>
+        </div>
+
+        <div class="card">
+            <h3>音声パイプラインのリセット</h3>
+            <p>モニターの抜き差し(DP/HDMI)の後などに音が出なくなったときに、音声の仕組み(PipeWire)を再起動します。</p>
+            <code class="cmd">systemctl --user restart pipewire pipewire-pulse wireplumber</code>
+            <p class="why">種類「コマンド」で登録。即時完了するので &amp; は不要です。</p>
+        </div>
+
+    </div>
+
+    <h2>クリップボードの読み書きについて</h2>
+    <p>クリップボード系のサンプルは、KDE のクリップボード(klipper)を D-Bus 経由で使います(最近の KDE なら追加インストール不要。<code>wl-clipboard</code> があればそちらも使います)。</p>
+
+    </main>
+</div>
+
+<footer>
+    wiz コマンドボタン &copy; minitips /
+    <a href="https://store.kde.org/p/2383452">KDE Store</a> /
+    <a href="https://github.com/minitips/wiz_kde_combt">GitHub</a>
+</footer>
+
+</body>
+</html>
