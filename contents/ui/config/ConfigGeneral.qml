@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Dialogs as QtDlg
 import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasma5support as P5Support
@@ -36,6 +37,8 @@ KCM.SimpleKCM {
 
     // アプリ検索(exec 用)。インストール済み .desktop の一覧キャッシュ
     property var appList: []
+    // スクリプト用。管理フォルダの .py の一覧キャッシュ(名前の重なり避けに使う)
+    property var scriptList: []
     // アプリ検索ダイアログで反映する行(-1 = 閉じている)
     property int appRow: -1
 
@@ -60,8 +63,8 @@ KCM.SimpleKCM {
     // 種類の選択肢(表示名は言語に従う)
     readonly property var typeOptions: [
         { id: "command", name: page.tr("typeCommand") },
-        { id: "native", name: page.tr("typeNative") },
-        { id: "desktop", name: page.tr("typeDesktop") }
+        { id: "desktop", name: page.tr("typeDesktop") },
+        { id: "script", name: page.tr("typeScript") }
     ]
 
     // セットの選択肢(1〜5。表示名は言語に従う)
@@ -86,6 +89,7 @@ KCM.SimpleKCM {
     Component.onCompleted: {
         load();
         scanApps();
+        scanScripts();
     }
 
     // インストール済みアプリの一覧を取り直す(結果は appList へ)
@@ -106,10 +110,74 @@ KCM.SimpleKCM {
         appSearchDialog.open();
     }
 
-    // 検索ダイアログで選んだアプリを実行コマンドとして反映する。
+    // スクリプト置き場の一覧を取り直す(結果は scriptList へ)
+    function scanScripts() {
+        page.exportSeq++;
+        exporter.run(Commands.buildSource(Commands.scanScriptsCommand(), page.exportSeq), function(result) {
+            page.scriptList = Commands.parseScriptList(result.stdout);
+        });
+    }
+
+    // ファイル読み込みダイアログを開く(対象は index 番目のボタン)
+    function openScriptLoad(index) {
+        page.appRow = index;
+        scriptStatus.text = "";
+        scriptFileDialog.open();
+    }
+
+    // file:// の URL をパスに直して取り込む(ドラッグ&ドロップ用)
+    function loadScriptUrl(url) {
+        var s = String(url);
+        if (s.indexOf("file://") === 0) {
+            s = decodeURIComponent(s.substring(7));
+        }
+        page.loadScriptPath(s);
+    }
+
+    // .py を管理フォルダへ取り込み、行の内容に登録する。
+    // 登録先は combt の管理フォルダ(wiz_combt_scripts)。名前が空欄ならスクリプト名も入れる
+    function loadScriptPath(srcPath) {
+        var s = String(srcPath);
+        if (page.appRow < 0 || s === "") {
+            return;
+        }
+        if (s.slice(-3).toLowerCase() !== ".py") {
+            scriptStatus.text = page.tr("scriptNotPy");
+            return;
+        }
+        scriptStatus.text = "";
+        // 管理フォルダの中身を選んだ場合はコピーせずそのまま登録する
+        // (同じ場所への cp になるのでエラーになるため)
+        if (s.indexOf("/wiz_combt_scripts/") >= 0) {
+            registerScript(s);
+            return;
+        }
+        var dest = Commands.nextScriptPath(page.scriptList, s);
+        page.exportSeq++;
+        exporter.run(Commands.buildSource(Commands.loadScriptCommand(s, dest), page.exportSeq), function(result) {
+            if (Commands.isOk(result)) {
+                registerScript(dest);
+                scanScripts();
+            } else {
+                scriptStatus.text = page.tr("scriptFail").replace("%1", Commands.summaryLine(result));
+            }
+        });
+    }
+
+    // 行の内容にスクリプトのパスを登録する。名前が空欄ならスクリプト名も入れる
+    function registerScript(path) {
+        page.items[page.appRow].content = path;
+        if (page.items[page.appRow].label === "") {
+            page.items[page.appRow].label = path.substring(path.lastIndexOf("/") + 1).replace(/\.py$/i, "");
+        }
+        page.rev++;
+        page.sync();
+    }
+
+    // 検索ダイアログで選んだアプリを、exec を付けたコマンドとして反映する。
     // 名前が空欄のときはアプリ名も入れる
     function pickApp(app) {
-        page.items[page.appRow].content = Commands.cleanExec(app.exec);
+        page.items[page.appRow].content = Commands.appCommand(app.exec);
         if (page.items[page.appRow].label === "") {
             page.items[page.appRow].label = app.name;
         }
@@ -182,9 +250,22 @@ KCM.SimpleKCM {
         page.sync();
     }
 
-    // 簡易エディターで index 番目の内容を開く
+    // 簡易エディターで index 番目の内容を開く。スクリプトのときはファイルの中身を読んでから開く
     function openEditor(index) {
         page.editingIndex = index;
+        if (page.items[index].type === "script") {
+            if (page.items[index].content === "") {
+                contentArea.text = "";
+                editorDialog.open();
+                return;
+            }
+            page.exportSeq++;
+            exporter.run(Commands.buildSource(Commands.readScriptCommand(page.items[index].content), page.exportSeq), function(result) {
+                contentArea.text = Commands.isOk(result) ? result.stdout : "";
+                editorDialog.open();
+            });
+            return;
+        }
         contentArea.text = page.items[index].content;
         editorDialog.open();
     }
@@ -278,6 +359,16 @@ KCM.SimpleKCM {
             text: page.loadError
         }
 
+        QQC2.Label {
+            id: scriptStatus
+
+            // スクリプト読み込みの失敗表示(成功時はパス表示に反映されるので出さない)
+            visible: text !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            color: Kirigami.Theme.negativeTextColor
+        }
+
         Repeater {
             model: page.items
 
@@ -304,7 +395,7 @@ KCM.SimpleKCM {
                 }
 
                 QQC2.ComboBox {
-                    // 種類(コマンド / ネイティブ実行 / .desktop)。選び方で起動方法が変わる
+                    // 種類(コマンド / .desktop)。選び方で起動方法が変わる
                     textRole: "name"
                     model: page.typeOptions
                     currentIndex: Commands.typeIndex(row.rowType)
@@ -329,11 +420,11 @@ KCM.SimpleKCM {
                 }
 
                 QQC2.TextField {
-                    // 「コマンド」「ネイティブ実行」の種類は1行の入力欄
-                    visible: row.rowType !== "desktop"
+                    // 「コマンド」の種類は1行の入力欄
+                    visible: row.rowType === "command"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 200
-                    placeholderText: row.rowType === "native" ? page.tr("progPh") : page.tr("cmdPh")
+                    placeholderText: page.tr("cmdPh")
                     text: row.rowContent
                     onTextEdited: {
                         page.items[row.index].content = text;
@@ -342,8 +433,8 @@ KCM.SimpleKCM {
                 }
 
                 QQC2.ToolButton {
-                    // exec 用: インストール済みアプリから選んで内容に入れる
-                    visible: row.rowType === "native"
+                    // exec 用: インストール済みアプリから選んで、exec を付けたコマンドを内容に入れる
+                    visible: row.rowType === "command"
                     icon.name: "system-search"
                     onClicked: page.openAppSearch(row.index)
 
@@ -367,6 +458,53 @@ KCM.SimpleKCM {
                         elide: Text.ElideRight
                         color: Kirigami.Theme.disabledTextColor
                         text: row.rowContent === "" ? page.tr("contentUnsetShort") : row.rowContent.split("\n")[0]
+                    }
+                }
+
+                Item {
+                    // 「スクリプト」の種類はパス表示+編集/読み込み。.py のドロップも受け取る
+                    visible: row.rowType === "script"
+                    Layout.fillWidth: true
+                    implicitHeight: scriptRow.implicitHeight
+
+                    DropArea {
+                        anchors.fill: parent
+
+                        onDropped: (drop) => {
+                            if (drop.hasUrls && drop.urls.length > 0) {
+                                page.appRow = row.index;
+                                page.loadScriptUrl(drop.urls[0]);
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        id: scriptRow
+
+                        anchors.fill: parent
+
+                        QQC2.Label {
+                            // スクリプトの登録先(管理フォルダのパス)。確認用の表示
+                            Layout.fillWidth: true
+                            elide: Text.ElideMiddle
+                            color: row.rowContent === "" ? Kirigami.Theme.disabledTextColor : Kirigami.Theme.textColor
+                            text: row.rowContent === "" ? page.tr("contentUnsetShort") : row.rowContent
+                        }
+
+                        QQC2.Button {
+                            // スクリプトの中身を編集する(保存でファイルに書き戻す)
+                            text: page.tr("editContent")
+                            onClicked: page.openEditor(row.index)
+                        }
+
+                        QQC2.Button {
+                            // .py を選んで管理フォルダへ取り込む
+                            text: page.tr("loadBtn")
+                            onClicked: page.openScriptLoad(row.index)
+
+                            QQC2.ToolTip.visible: hovered
+                            QQC2.ToolTip.text: page.tr("loadTip")
+                        }
                     }
                 }
 
@@ -435,7 +573,17 @@ KCM.SimpleKCM {
                 text: page.tr("saveBtn")
                 onClicked: {
                     if (page.editingIndex >= 0) {
-                        page.items[page.editingIndex].content = contentArea.text;
+                        if (page.items[page.editingIndex].type === "script") {
+                            // スクリプトはファイルに書き戻す(内容欄はパスのまま)
+                            if (page.items[page.editingIndex].content !== "") {
+                                page.exportSeq++;
+                                var p = page.items[page.editingIndex].content;
+                                var text = contentArea.text;
+                                exporter.run(Commands.buildSource(Commands.writeScriptCommand(p, text), page.exportSeq), function(result) {});
+                            }
+                        } else {
+                            page.items[page.editingIndex].content = contentArea.text;
+                        }
                         // 内容の先頭行の表示などを行に反映させる
                         page.rev++;
                         page.sync();
@@ -509,6 +657,14 @@ KCM.SimpleKCM {
                 }
             }
         }
+    }
+
+    QtDlg.FileDialog {
+        // スクリプトファイル(.py)を選んで管理フォルダへ取り込む
+        id: scriptFileDialog
+
+        nameFilters: ["Python (*.py)"]
+        onAccepted: page.loadScriptUrl(selectedFile)
     }
 
     footer: QQC2.Label {

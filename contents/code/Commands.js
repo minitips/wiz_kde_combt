@@ -12,8 +12,8 @@ var maxSummary = 160;
 // コマンドの種類。設定UIの選択肢と実行方法の対応はこれが唯一の情報源
 var types = [
     { id: "command", name: "コマンド" },
-    { id: "native", name: "ネイティブ実行" },
-    { id: "desktop", name: ".desktop" }
+    { id: "desktop", name: ".desktop" },
+    { id: "script", name: "スクリプト" }
 ];
 
 // type の id から設定UIの選択肢の位置を取る(未知の type は command 扱い)
@@ -54,6 +54,10 @@ function normalizeButtons(list) {
             if (types[t].id === b.type) {
                 type = b.type;
             }
+        }
+        // 旧「ネイティブ実行」は、exec を付けたコマンドに移行する
+        if (b.type === "native" && content.trim() !== "") {
+            content = "exec " + content.replace(/\s*\n\s*/g, " ").trim();
         }
         buttons.push({
             label: typeof b.label === "string" ? b.label : "",
@@ -149,6 +153,86 @@ function cleanExec(execLine) {
     return s;
 }
 
+// アプリ検索で選んだアプリ(Exec= の行)から、ボタンの内容を作る。
+// exec を付けるので、シェルがそのアプリに置き換わって起動する
+function appCommand(execLine) {
+    return "exec " + cleanExec(execLine);
+}
+
+// ===== スクリプト読み込み(アプリ検索のスクリプト版) =====
+
+// ユーザーが管理するスクリプト置き場。ここに置いた .py をボタンから実行できる
+var scriptDir = "$HOME/wiz_combt_scripts";
+
+// スクリプト置き場の .py を列挙するシェルコマンド。出力は「パス \t ファイル名」の TSV
+function scanScriptsCommand() {
+    return "find \"" + scriptDir + "\" -maxdepth 1 -type f -name '*.py' -printf '%p\\t%f\\n' 2>/dev/null | sort";
+}
+
+// スキャン結果(TSV)をスクリプト一覧にする。各要素は { name, path }。name は
+// 拡張子を除いたファイル名(表示とボタン名の既定に使う)。name 順にソートして返す
+function parseScriptList(stdout) {
+    var scripts = [];
+    var lines = String(stdout || "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var parts = lines[i].split("\t");
+        if (parts.length < 2 || parts[0] === "" || parts[parts.length - 1] === "") {
+            continue;
+        }
+        var path = parts[0];
+        var file = parts[parts.length - 1];
+        scripts.push({ name: file.replace(/\.py$/i, ""), path: path });
+    }
+    scripts.sort(function(x, y) {
+        return x.name < y.name ? -1 : x.name > y.name ? 1 : 0;
+    });
+    return scripts;
+}
+
+// スクリプトを実行するコマンド。対話(貼り付けて確認して実行、など)に使えるよう
+// Konsole の窓の中で動かす。末尾に & を付けない: 殻になる bash がすぐ終わると
+// 環境によっては窓が起動直後に強制終了するため。konsole 自体が子として走る形が確実
+// パスは $HOME を含む書き方でも届くよう二重引用符で渡す
+function scriptCommand(path) {
+    return "konsole -e python3 \"" + String(path) + "\"";
+}
+
+// スクリプトの登録先パス。同じ名前が既にあるときは -2, -3 と番号を足してずらす
+function nextScriptPath(scripts, srcPath) {
+    var name = String(srcPath).substring(String(srcPath).lastIndexOf("/") + 1);
+    if (!/\.py$/i.test(name)) {
+        name += ".py";
+    }
+    var base = name.replace(/\.py$/i, "");
+    var used = {};
+    for (var i = 0; i < scripts.length; i++) {
+        used[scripts[i].path] = true;
+    }
+    var dest = scriptDir + "/" + base + ".py";
+    var n = 2;
+    while (used[dest]) {
+        dest = scriptDir + "/" + base + "-" + n + ".py";
+        n++;
+    }
+    return dest;
+}
+
+// スクリプトファイルを管理フォルダへ取り込むコマンド(登録先のフォルダが無ければ作る)
+function loadScriptCommand(srcPath, destPath) {
+    var dir = String(destPath).substring(0, String(destPath).lastIndexOf("/"));
+    return "mkdir -p \"" + dir + "\"; cp " + shellQuote(srcPath) + " \"" + destPath + "\"";
+}
+
+// スクリプトの中身をファイルに書き戻すコマンド
+function writeScriptCommand(path, text) {
+    return "printf '%s' " + shellQuote(text) + " > \"" + path + "\"";
+}
+
+// スクリプトの中身を読むコマンド
+function readScriptCommand(path) {
+    return "cat \"" + path + "\"";
+}
+
 // スキャン結果(TSV)をアプリ一覧にする。
 // 各要素は { name, exec, id }。NoDisplay のものや実行コマンドが空のものは除外し、
 // 同じ id は後から読んだもの(ユーザー領域)で上書きする。name 順にソートして返す
@@ -206,6 +290,11 @@ function buttonTitle(button) {
         }
         return ".desktop";
     }
+    if (button.type === "script") {
+        // スクリプトのファイル名を名前の代わりにする
+        var s = String(button.content);
+        return s.substring(s.lastIndexOf("/") + 1);
+    }
     var words = button.content.trim().split(/\s+/);
     return words[0] || "";
 }
@@ -233,13 +322,9 @@ function runCommand(button, tag) {
             + "kioclient exec \"$f\" &";
         return buildSource(inner, tag);
     }
-    if (button.type === "native") {
-        // シェルを exec で置き換えて、内容を1つのプログラムとして直接起動する。
-        // ネイティブ実行は1プログラム+引数なので、改行が混ざったら空白に潰す。
-        // 末尾に & を付けて起動しっぱなしにする(plasmashell の再起動で道連れにしないため。
-        // 内容に & を書いてあっても重複しないように先に剥がす)
-        var prog = button.content.replace(/\s*\n\s*/g, " ").replace(/\s*&+\s*$/, "").trim();
-        return buildSource("exec " + prog + " &", tag);
+    if (button.type === "script") {
+        // 管理フォルダの .py を Konsole の窓で動かす。窓の中で対話(待機)できる
+        return buildSource(scriptCommand(button.content), tag);
     }
     return buildSource(button.content, tag);
 }

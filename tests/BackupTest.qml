@@ -25,7 +25,7 @@ Window {
     ]})
     readonly property string otherJson: JSON.stringify({ active: 1, sets: [
         [],
-        [ { label: "C", type: "native", color: "", content: "konsole" } ],
+        [ { label: "C", type: "command", color: "", content: "konsole" } ],
         [], [], []
     ]})
 

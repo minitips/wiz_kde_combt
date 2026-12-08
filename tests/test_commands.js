@@ -87,22 +87,26 @@ test("parseButtons: 旧形式 {label, command} はコマンドタイプに引き
 });
 
 test("parseButtons: 未知の type はコマンドタイプに置き換える", () => {
-    const parsed = Commands.parseButtons('[{"label":"A","type":"script","content":"echo a"}]');
+    const parsed = Commands.parseButtons('[{"label":"A","type":"macro","content":"echo a"}]');
     assert.equal(parsed.buttons[0].type, "command");
 });
 
 test("typeIndex / typeName: 選択肢の対応が取れている", () => {
     assert.equal(Commands.typeIndex("command"), 0);
-    assert.equal(Commands.typeIndex("native"), 1);
-    assert.equal(Commands.typeIndex("desktop"), 2);
+    assert.equal(Commands.typeIndex("desktop"), 1);
+    assert.equal(Commands.typeIndex("script"), 2);
     assert.equal(Commands.typeIndex("unknown"), 0);
     assert.equal(Commands.typeName("desktop"), ".desktop");
-    assert.equal(Commands.typeName("native"), "ネイティブ実行");
+    assert.equal(Commands.typeName("script"), "スクリプト");
 });
 
-test("parseButtons: ネイティブ実行タイプを保持する", () => {
-    const parsed = Commands.parseButtons('[{"label":"A","type":"native","content":"dolphin"}]');
-    assert.equal(parsed.buttons[0].type, "native");
+test("parseButtons: 旧ネイティブ実行タイプは exec を付けたコマンドへ移行する", () => {
+    const parsed = Commands.parseButtons('[{"label":"A","type":"native","content":"dolphin"},{"label":"B","type":"native","content":"echo x\\necho y"},{"label":"C","type":"native","content":"  "}]');
+    assert.equal(parsed.buttons[0].type, "command");
+    assert.equal(parsed.buttons[0].content, "exec dolphin");
+    // 改行は空白に潰す。内容が空のときは exec を付けない
+    assert.equal(parsed.buttons[1].content, "exec echo x echo y");
+    assert.equal(parsed.buttons[2].content.trim(), "", "空白だけの内容には exec を付けない");
 });
 
 test("parseButtons: コマンドが空のボタンも残る(設定画面で編集中のものを消さない)", () => {
@@ -183,19 +187,65 @@ test("runCommand: コマンドタイプは内容をそのまま実行する", ()
     assert.equal(shRun(Commands.runCommand(b, 1)), "run-cmd");
 });
 
-test("runCommand: ネイティブ実行タイプは exec で1プログラムとして動く", () => {
-    // 引数付きで動く
-    const b = { label: "", type: "native", content: "echo a b" };
-    assert.equal(shRun(Commands.runCommand(b, 1)), "a b");
-    // 改行は空白に潰して、1つのプログラム+引数として扱う
-    const m = { label: "", type: "native", content: "echo x\necho y" };
-    assert.equal(shRun(Commands.runCommand(m, 2)), "x echo y");
-    // 末尾の & は重複しないように剥がしてから付ける
-    const w = { label: "", type: "native", content: "echo a b &" };
-    assert.equal(shRun(Commands.runCommand(w, 3)), "a b");
-    // シェルの記法(セミコロン)は使えない。exec がシェルを置き換えるので、後ろは走らない
-    const s = { label: "", type: "native", content: "echo first; echo second" };
-    assert.equal(shRun(Commands.runCommand(s, 4)), "first");
+test("appCommand: exec を付けて、フィールドコードを除く", () => {
+    assert.equal(Commands.appCommand("dolphin %U"), "exec dolphin");
+    assert.equal(Commands.appCommand("/usr/bin/app --flag %f"), "exec /usr/bin/app --flag");
+});
+
+test("scanScriptsCommand: スクリプト置き場の .py を列挙する", () => {
+    const c = Commands.scanScriptsCommand();
+    assert.ok(c.startsWith("find "), "find で始まる");
+    assert.ok(c.indexOf("wiz_combt_scripts") >= 0, "スクリプト置き場を見る");
+    assert.ok(c.indexOf("*.py") >= 0, "py だけを探す");
+});
+
+test("parseScriptList: TSVを解析し、拡張子なしの名前順に並べる", () => {
+    const out = "/home/t/wiz_combt_scripts/beta.py\tbeta.py\n/home/t/wiz_combt_scripts/alpha.py\talpha.py\n";
+    const list = Commands.parseScriptList(out);
+    assert.equal(list.length, 2);
+    assert.equal(list[0].name, "alpha");
+    assert.equal(list[0].path, "/home/t/wiz_combt_scripts/alpha.py");
+    assert.equal(list[1].name, "beta");
+    // 空行や壊れた行は無視する
+    assert.equal(Commands.parseScriptList("\nbroken\n").length, 0);
+});
+
+test("script のファイル: 書き戻し・読み込み・取り込みが実際に動く", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wiz-script-"));
+    const p = path.join(dir, "a.py");
+    // 書き戻し
+    shRun(Commands.buildSource(Commands.writeScriptCommand(p, "print('あ') # コメント"), 1));
+    assert.equal(fs.readFileSync(p, "utf8"), "print('あ') # コメント");
+    // 読み込み
+    assert.equal(shRun(Commands.buildSource(Commands.readScriptCommand(p), 2)), "print('あ') # コメント");
+    // 取り込み(登録先フォルダが無くても作る)
+    const src = path.join(dir, "src.py");
+    fs.writeFileSync(src, "print('copy')", "utf8");
+    const dest = path.join(dir, "sub", "a.py");
+    shRun(Commands.buildSource(Commands.loadScriptCommand(src, dest), 3));
+    assert.equal(fs.readFileSync(dest, "utf8"), "print('copy')");
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("scriptCommand: Konsole で動かす(& なしで窓を生存させる)", () => {
+    assert.equal(Commands.scriptCommand("/home/t/wiz_combt_scripts/a.py"),
+                 "konsole -e python3 \"/home/t/wiz_combt_scripts/a.py\"");
+});
+
+test("runCommand: スクリプトタイプは Konsole で動かす", () => {
+    const c = Commands.runCommand({ label: "", type: "script", content: "/home/t/wiz_combt_scripts/a.py" }, 1);
+    assert.ok(c.startsWith("bash -c "), "bash で包まれる");
+    assert.ok(c.indexOf("konsole -e python3 \"/home/t/wiz_combt_scripts/a.py\"") >= 0, "Konsole で実行");
+    assert.ok(c.indexOf("&") < 0, "& は付けない(即落ち防止)");
+});
+
+test("nextScriptPath: 登録先は管理フォルダで、名前が重なったら番号をずらす", () => {
+    const dir = Commands.scriptDir;
+    assert.equal(Commands.nextScriptPath([], "/tmp/x/memo.py"), dir + "/memo.py");
+    const used = [{ name: "memo", path: dir + "/memo.py" }];
+    assert.equal(Commands.nextScriptPath(used, "/tmp/x/memo.py"), dir + "/memo-2.py");
+    const more = used.concat([{ name: "memo-2", path: dir + "/memo-2.py" }]);
+    assert.equal(Commands.nextScriptPath(more, "/tmp/x/memo.py"), dir + "/memo-3.py");
 });
 
 test("runCommand: desktopタイプは内容を .desktop ファイルにして起動する", () => {
@@ -339,7 +389,7 @@ test("parseSets: 新形式は active+5セットで読める", () => {
 });
 
 test("parseSets: active の範囲外は 0、足りないセットは空で補う", () => {
-    const env = JSON.stringify({ active: 9, sets: [ [], [{label:"C",type:"native",color:"",content:"konsole"}] ] });
+    const env = JSON.stringify({ active: 9, sets: [ [], [{label:"C",type:"command",color:"",content:"konsole"}] ] });
     const d = Commands.parseSets(env, "");
     assert.equal(d.active, 0);
     assert.equal(d.sets.length, Commands.setCount);

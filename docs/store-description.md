@@ -25,7 +25,9 @@
 ターミナルコマンドをタイル型ボタンに登録して、ワンクリックで実行する Plasma 6 ウィジェット。
 
 ### 特徴
-- **3種類のコマンドタイプ**: コマンド(bash)/ ネイティブ実行(exec で直接起動)/ .desktop(kioclient で起動)
+- **3種類のコマンドタイプ**: コマンド(bash)/ .desktop(kioclient で起動)/ スクリプト(.py を Konsole の窓で実行)
+- **アプリ検索**: インストール済みアプリを名前・コマンドの一部で探し、選ぶと `exec` 付きのコマンドが入力される
+- **スクリプトタイプ**: .py を「読み込む…」やドラッグ&ドロップで取り込んで管理(編集も行から)。対話型のスクリプトで待機状態も作れる
 - **敷き詰めタイル**: ウィジェットの幅を指定した列数で割って並べ、あふれた分は下段へ。縦はスクロール
 - **ボタンごとの色設定**: KDE 標準カラーピッカー(透明で既定の見た目に戻る)
 - **簡易エディター**: .desktop など複数行の内容をダイアログで編集
@@ -45,7 +47,9 @@ KDE Plasma 6.x(6.8.2 で動作確認)/ bash(必須)/ kioclient(.desktop 種類�
 A Plasma 6 widget that registers terminal commands as tile buttons and runs them with one click.
 
 ### Features
-- **3 command types**: Command (bash) / Native (run directly via exec) / .desktop (launched via kioclient)
+- **3 command types**: Command (bash) / .desktop (launched via kioclient) / Script (runs .py in a Konsole window)
+- **App search**: find installed apps by part of the name or command; picking one inserts the command with `exec`
+- **Script type**: load .py files with a picker or drag & drop; managed in one folder and editable from the row. Interactive scripts can wait for you
 - **Tiling layout**: your column count divides the widget width; overflow wraps to the next row; scroll vertically
 - **Per-button color**: KDE color picker (transparent = default look)
 - **Mini editor**: edit multi-line content such as .desktop entries in a dialog

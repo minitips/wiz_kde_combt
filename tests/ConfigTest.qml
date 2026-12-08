@@ -105,7 +105,7 @@ Window {
                     { label: "A", type: "command", color: "", content: "echo a" },
                     { label: "B", type: "desktop", color: "", content: "" }
                 ],
-                [ { label: "C", type: "native", color: "", content: "konsole" } ],
+                [ { label: "C", type: "command", color: "", content: "konsole" } ],
                 [], [], []
             ]}),
             cfg_buttons: JSON.stringify([
@@ -137,12 +137,20 @@ Window {
             var combos = test.typeCombos();
             eq(combos.length, 2, "種類の選択肢");
             eq(combos[0].currentIndex, 0, "1行目の種類");
-            eq(combos[1].currentIndex, 2, "2行目の種類");
+            eq(combos[1].currentIndex, 1, "2行目の種類");
+        });
+
+        check("種類の選択肢は言語に従う(jp)", function() {
+            var combo = test.typeCombos()[0];
+            eq(combo.count, 3, "選択肢は3つ");
+            eq(combo.textAt(0), "コマンド", "1つ目");
+            eq(combo.textAt(1), ".desktop", "2つ目");
+            eq(combo.textAt(2), "スクリプト", "3つ目");
         });
 
         check("1行目を.desktopに切り替えると表示が随時切り替わる", function() {
             var combos = test.typeCombos();
-            combos[0].activated(2);
+            combos[0].activated(1);
             eq(test.visibleContentFields().length, 0, "1行欄が隠れる");
             eq(test.visibleEditButtons().length, 2, "編集ボタンが増える");
             eq(JSON.parse(page.cfg_sets).sets[0][0].type, "desktop", "設定に反映される");
@@ -194,11 +202,9 @@ Window {
             eq(JSON.parse(page.cfg_sets).sets[0].length, 2, "セット1は無傷");
         });
 
-        check("exec用アプリ検索: 絞り込みと選択で内容に入る", function() {
+        check("アプリ検索: 絞り込みと選択で exec 付きのコマンドが入る", function() {
             test.setCombo().activated(1);           // 編集対象をセット2へ
-            page.addButton();                       // 空行を追加
-            var combos = test.typeCombos();
-            combos[combos.length - 1].activated(1); // 追加行をネイティブへ
+            page.addButton();                       // 空行を追加(コマンドの行)
             // スキャンを不要にするため、偽のアプリ一覧を注入
             page.appList = [
                 { name: "DestTop", exec: "desttop %f", id: "desttop" },
@@ -206,7 +212,7 @@ Window {
             ];
             page.openAppSearch(page.items.length - 1);
             var fields = test.findAll(page, function(o) {
-                return o instanceof QQC2.TextField && String(o.placeholderText).indexOf("名前・") === 0;
+                return o instanceof QQC2.TextField && String(o.placeholderText).indexOf("名前・コマンド") === 0;
             });
             eq(fields.length, 1, "検索欄がある");
             fields[0].text = "dest";
@@ -217,8 +223,24 @@ Window {
             targets[0].clicked();
             var s = JSON.parse(page.cfg_sets);
             var row = s.sets[1][s.sets[1].length - 1];
-            eq(row.content, "desttop", "選択で実行コマンドが入る(フィールドコード除去)");
+            eq(row.content, "exec desttop", "選択で exec を付けたコマンドが入る(フィールドコード除去)");
             eq(row.label, "DestTop", "名前が空ならアプリ名が入る");
+            test.setCombo().activated(0);
+        });
+
+        check("スクリプトの行はパス表示と読み込みボタンに切り替わる", function() {
+            test.setCombo().activated(1);           // 編集対象をセット2へ(C + 空行 + desttop行)
+            var combos = test.typeCombos();
+            combos[combos.length - 1].activated(2); // 末尾の行(desttop)をスクリプトへ
+            eq(test.visibleContentFields().length, 2, "1行欄はコマンド行の2つだけ");
+            var loads = test.findAll(page, function(o) {
+                return o instanceof QQC2.Button && o.visible && o.text === "読み込む…";
+            });
+            eq(loads.length, 1, "読み込む…ボタンがある");
+            eq(JSON.parse(page.cfg_sets).sets[1][2].type, "script", "設定に反映される");
+            combos[combos.length - 1].activated(0); // コマンドへ戻す
+            eq(test.visibleContentFields().length, 3, "1行欄が戻る");
+            eq(JSON.parse(page.cfg_sets).sets[1][2].content, "exec desttop", "戻しても内容は無傷");
             test.setCombo().activated(0);
         });
 

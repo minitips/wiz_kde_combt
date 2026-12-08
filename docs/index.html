@@ -150,7 +150,7 @@ footer {
         <div class="cards">
             <div class="card">
                 <h3>3種類のコマンドタイプ</h3>
-                <p>「コマンド(bash)」「ネイティブ実行(exec で直接起動)」「.desktop(kioclient で起動)」。種類によって起動方法が変わり、用途に合わせて選べます。</p>
+                <p>「コマンド(bash)」「.desktop(kioclient で起動)」「スクリプト(Konsole の窓で .py を実行)」。種類によって起動方法が変わり、用途に合わせて選べます。</p>
             </div>
             <div class="card">
                 <h3>敷き詰めるタイル型</h3>
@@ -180,10 +180,10 @@ footer {
         <table>
             <tr><th>種類</th><th>起動方法</th><th>書き方の例</th></tr>
             <tr><td><span class="chip" style="background:#5a6a75;">コマンド</span></td><td>bash で実行(パイプ・&amp;・複数処理OK)</td><td><code>notify-send "完了" "更新しました"</code> / <code>dolphin &amp;</code></td></tr>
-            <tr><td><span class="chip" style="background:#3f7fb5;">ネイティブ実行</span></td><td>exec でシェルを置き換えて直接起動(1プログラム+引数)</td><td><code>dolphin</code> / <code>/usr/bin/app 引数</code></td></tr>
             <tr><td><span class="chip" style="background:#d8842c;">.desktop</span></td><td>kioclient が定義を解釈して起動</td><td>簡易エディターに .desktop の内容を書く</td></tr>
+            <tr><td><span class="chip" style="background:#3f7fb5;">スクリプト</span></td><td>管理フォルダ(wiz_combt_scripts)の .py を Konsole の窓で実行</td><td>対話型のスクリプト(窓の中で入力や待機ができる)</td></tr>
         </table>
-        <p class="note">ネイティブ実行は自動でバックグラウンド起動になるため、末尾に &amp; は不要です。</p>
+        <p class="note">コマンド行の 🔍 からインストール済みアプリを検索すると、<code>exec アプリ名</code> が内容に入ります。スクリプト種類は .py を「読み込む…」ボタンやドラッグ&amp;ドロップで取り込んで管理します。</p>
     </section>
 
     <section id="install">
