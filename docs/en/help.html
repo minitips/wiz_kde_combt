@@ -26,6 +26,7 @@
         <a href="#command">Command</a> ·
         <a href="#desktop">.desktop</a> ·
         <a href="#script">Script</a> ·
+        <a href="#update">Updating</a> ·
         <a href="#issues">Known issues</a> ·
         <a href="#report">Reporting a problem</a>
     </nav>
@@ -90,6 +91,18 @@ Exec=kwrite</code></pre>
         <ul>
             <li>The way to enter the content changes: a one-line field for Command, the simple editor for .desktop, a path display with a load button for Script.</li>
             <li>The content you wrote is kept when you switch the type.</li>
+        </ul>
+    </section>
+
+    <section id="update">
+        <h2>Updating (from an older version)</h2>
+        <p>If the <b>Update</b> button in Get New Widgets does not work, paste these three lines in a terminal to upgrade in place.</p>
+<pre><code>curl -L https://github.com/minitips/wiz_kde_combt/releases/latest/download/wiz-command-buttons.tar.gz -o /tmp/wiz-combt.tar.gz
+kpackagetool6 --type Plasma/Applet -u /tmp/wiz-combt.tar.gz
+systemctl --user restart plasma-plasmashell.service</code></pre>
+        <ul>
+            <li>Your desktop button settings are kept (buttons from 0.1.0 or earlier move to Set 1, Native rows become exec-prefixed commands). The language, columns and backup settings of the config dialog stay as they are.</li>
+            <li>This URL always points to the latest version, so the same commands work for future updates too.</li>
         </ul>
     </section>
 

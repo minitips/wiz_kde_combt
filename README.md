@@ -42,6 +42,18 @@ kpackagetool6 --type Plasma/Applet -i .
 
 デスクトップを右クリック →「ウィジェットを追加」→ 検索欄に「wiz」または「コマンド」と入力して配置します。
 
+### 更新(旧バージョンから)
+
+「新規入手」の更新ボタンが動かない場合は、次の3行で上書き更新できます(**ボタン設定は引き継がれます**):
+
+```bash
+curl -L https://github.com/minitips/wiz_kde_combt/releases/latest/download/wiz-command-buttons.tar.gz -o /tmp/wiz-combt.tar.gz
+kpackagetool6 --type Plasma/Applet -u /tmp/wiz-combt.tar.gz
+systemctl --user restart plasma-plasmashell.service
+```
+
+0.1.0 以前のボタン一覧はセット1へ自動移行、「ネイティブ実行」の行は exec 付きコマンドに変換されます。この URL は常に最新版を指すため、次回以降も同じコマンドで更新できます。
+
 ## 使い方
 
 1. ウィジェットを右クリック →「設定」→「ボタン」

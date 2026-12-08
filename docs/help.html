@@ -26,6 +26,7 @@
         <a href="#command">コマンド</a> ·
         <a href="#desktop">.desktop</a> ·
         <a href="#script">スクリプト</a> ·
+        <a href="#update">更新</a> ·
         <a href="#issues">既知の不具合</a> ·
         <a href="#report">不具合の報告</a>
     </nav>
@@ -90,6 +91,18 @@ Exec=kwrite</code></pre>
         <ul>
             <li>内容の入力方法が変わります。コマンドは1行欄、.desktop は簡易エディター、スクリプトはパス表示+「読み込む…」ボタンです。</li>
             <li>書いた内容は、種類を切り替えても消えません。</li>
+        </ul>
+    </section>
+
+    <section id="update">
+        <h2>更新(旧バージョンから)</h2>
+        <p>「新規入手」の更新ボタンで更新できない場合は、次の3行を端末に貼り付けて実行すると上書き更新できます。</p>
+<pre><code>curl -L https://github.com/minitips/wiz_kde_combt/releases/latest/download/wiz-command-buttons.tar.gz -o /tmp/wiz-combt.tar.gz
+kpackagetool6 --type Plasma/Applet -u /tmp/wiz-combt.tar.gz
+systemctl --user restart plasma-plasmashell.service</code></pre>
+        <ul>
+            <li>デスクトップのボタン設定は引き継がれます(0.1.0 以前のボタン一覧はセット1へ移行、「ネイティブ実行」の行は exec 付きコマンドに変換)。設定ダイアログの言語・列数・バックアップ設定もそのまま残ります。</li>
+            <li>この URL は常に最新版を指すので、次回以降も同じコマンドで更新できます。</li>
         </ul>
     </section>
 
