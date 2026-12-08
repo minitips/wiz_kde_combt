@@ -123,7 +123,7 @@ footer {
     <div class="wrap">
         <div>
             <div class="badges">
-                <span class="badge beta">0.1.0</span>
+                <span class="badge beta">0.9.5</span>
                 <span class="badge">KDE Plasma 6</span>
                 <span class="badge">GPL-2.0</span>
             </div>
@@ -133,12 +133,13 @@ footer {
                 <a class="btn main" href="https://store.kde.org/p/2383452">KDE Store で入手</a>
                 <a class="btn ghost" href="https://github.com/minitips/wiz_kde_combt">GitHub リポジトリ</a>
                 <a class="btn ghost" href="#install">インストール方法</a>
+                <a class="btn ghost" href="generator.html">スクリプト生成器</a>
             </div>
             <p class="note" style="opacity:.8;">シェルスクリプト・ネイティブアプリ・.desktop ランチャーを、色付きのタイルにまとめて並べられます。</p>
         </div>
         <figure>
             <img src="screenshots/main.png" alt="デスクトップに置いたコマンドボタンのスクリーンショット">
-            <figcaption>表示例: 3列のタイルに色付きボタン(琥珀=LAGA_ct ランチャー)</figcaption>
+            <figcaption>表示例: 3列のタイルに色付きボタン(通知テストや Web を開くランチャーなど)</figcaption>
         </figure>
     </div>
 </header>
@@ -233,10 +234,21 @@ footer {
             <tr><th>バージョン</th><th>内容</th></tr>
             <tr><td>0.1.0</td><td>コア機能一式(3種類のコマンドタイプ/色/敷き詰めレイアウト/バックアップ)</td></tr>
             <tr><td>0.2.0</td><td>多言語化(日本語/English)+ 設定への言語ページ・アイコン同期</td></tr>
-            <tr><td>0.3.0(現在)</td><td>メニューセット搭載(右クリックで5セットを切替・セット単位のバックアップ)</td></tr>
+            <tr><td>0.3.0</td><td>メニューセット搭載(右クリックで5セットを切替・セット単位のバックアップ)</td></tr>
+            <tr><td>0.9.5(現在)</td><td>スクリプト種類(管理フォルダの .py を Konsole で実行・読み込み/ドロップ/編集)・exec 付きアプリ検索・ツールページ(ジェネレーター/サンプル集)</td></tr>
             <tr><td>言語モード切替(実装済み)</td><td>設定の「言語」ページで 自動(システムに従う)/日本語/English を選択。対応外の OS 言語では English にフォールバック</td></tr>
             <tr><td>以降(検討)</td><td>実行結果の表示、パネル配置時の強化、セット名のカスタマイズなど</td></tr>
         </table>
+    </section>
+
+    <section id="tools">
+        <h2>ツール(ブラウザで使える)</h2>
+        <table>
+            <tr><th>ツール</th><th>内容</th></tr>
+            <tr><td><a href="generator.html">スクリプトジェネレーター</a></td><td>サイト一覧を入力すると <code>site_menu.py</code> を生成。ダウンロードしてスクリプト行にドラッグ&amp;ドロップで登録できます</td></tr>
+            <tr><td><a href="samples.html">単機能サンプル集</a></td><td>スクリプト種類でそのまま使える .py サンプル(翻訳起動・クリップボード系・タイマーなど)のダウンロード</td></tr>
+        </table>
+        <p class="note">ブラウザだけで完結します。公開後は GitHub Pages の URL からも同じページを利用できます。</p>
     </section>
 
     <section id="help">
