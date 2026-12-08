@@ -14,7 +14,7 @@
 6. Description: 下のドラフトを貼る(日本語+英語を1ページにまとめてOK)
 7. License: **GPL-2.0+** を選択
 8. Tags: 下のタグ一覧を入力
-9. **Download file**: `dist/wiz-command-buttons-0.1.0.tar.gz` をアップロード
+9. **Download file**: `dist/wiz-command-buttons-0.9.5.tar.gz` をアップロード
    (検証済み: kpackagetool6 で空環境へのインストール成功。バージョンを上げたら再作成すること)
 10. Screenshots: `pic/main.png`(ウィジェット表示)+ `pic/config.png`(設定画面)
 11. ソースコード URL: https://github.com/minitips/wiz_kde_combt
