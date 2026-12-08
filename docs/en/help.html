@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help | wiz Command Buttons</title>
+<link rel="stylesheet" href="../help.css">
+</head>
+<body>
+
+<header class="top">
+    <div class="wrap">
+        <a class="site" href="../index.html">wiz Command Buttons</a>
+        <span class="lang"><a href="../help.html" hreflang="ja" lang="ja">日本語</a> | <span class="current">English</span></span>
+    </div>
+</header>
+
+<main class="wrap">
+
+    <h1>Help</h1>
+    <p class="lead">What each button type (the dropdown) does, how to use it, known issues, and how to report a problem.</p>
+    <p class="note">Applies to wiz Command Buttons 0.3.x on KDE Plasma 6. The <a href="../index.html">top page</a> is available in Japanese only.</p>
+
+    <nav class="toc">
+        <a href="#choose">Choosing a type</a> ·
+        <a href="#command">Command</a> ·
+        <a href="#desktop">.desktop</a> ·
+        <a href="#script">Script</a> ·
+        <a href="#issues">Known issues</a> ·
+        <a href="#report">Reporting a problem</a>
+    </nav>
+
+    <section id="choose">
+        <h2>Choosing a type</h2>
+        <p>Right-click the widget → <b>Configure…</b> → <b>Buttons</b>. Each row has a type dropdown.</p>
+        <table>
+            <tr><th>Type</th><th>How it starts</th><th>Best for</th></tr>
+            <tr><td>Command</td><td>Runs what you wrote in bash</td><td>Launching apps, and shell work such as pipes or several commands</td></tr>
+            <tr><td>.desktop</td><td>Starts the .desktop content with kioclient</td><td>Using an existing launcher definition as it is</td></tr>
+            <tr><td>Script</td><td>Runs a .py from the managed folder in a Konsole window</td><td>Interactive scripts that wait for input</td></tr>
+        </table>
+        <p class="note">Buttons registered with the earlier <b>Native</b> type turn into commands with <code>exec</code> automatically.</p>
+    </section>
+
+    <section id="command">
+        <h2>Command</h2>
+        <p>Runs the content in bash. You can use what you would type in a terminal: pipes (<code>|</code>), <code>&amp;&amp;</code>, redirections, and so on.</p>
+        <h3>Examples</h3>
+        <ul class="ex">
+            <li><code>notify-send "Done" "Updated"</code> — show a notification</li>
+            <li><code>dolphin &amp;</code> — open the file manager</li>
+            <li><code>cd ~/Pictures &amp;&amp; ls -l &gt; list.txt</code> — run several commands in order</li>
+        </ul>
+        <div class="warn">
+            <p><b>Note:</b> add <code>&amp;</code> at the end when you start an app. Without it, the command does not finish until the app exits.</p>
+        </div>
+        <h3>Searching installed apps (exec)</h3>
+        <p>Press the magnifier button on the row to narrow down the installed apps by part of the name or command. Picking one fills in the app's command with <code>exec</code> in front (and the app name as well, when the name field is empty).</p>
+        <p class="note">Example: type <code>dol</code> → pick Dolphin in the list → the content becomes <code>exec dolphin</code></p>
+        <p>You can edit the command afterwards. <code>exec appname</code> comes without <code>&amp;</code>, so add it yourself when you do not want to wait for the app to exit.</p>
+    </section>
+
+    <section id="desktop">
+        <h2>.desktop</h2>
+        <p>Treats the content as a .desktop file and starts it with kioclient. <code>Exec=</code>, <code>Path=</code> and <code>Name=</code> are interpreted the same way as in a launcher.</p>
+        <h3>How to use</h3>
+        <p>When you choose the .desktop type, an <b>Edit content…</b> button appears. Press it and write the .desktop content in the simple editor (pasting the content of an existing .desktop file is fine too).</p>
+<pre><code>[Desktop Entry]
+Type=Application
+Name=Memo
+Exec=kwrite</code></pre>
+        <p>If the name field is empty, the value of <code>Name=</code> is used as the button label.</p>
+    </section>
+
+    <section id="script">
+        <h2>Script</h2>
+        <p>Runs a Python script (.py) inside a Konsole window. The window can wait for your input, so interactive steps — pasting from the clipboard, reviewing, then running — live inside it. Closing the window ends the run.</p>
+        <h3>How to use</h3>
+        <ul>
+            <li>Choose the Script type and press <b>Load a file…</b> to pick a .py file. It is copied into the managed folder (<code>~/wiz_combt_scripts</code>) and registered. The folder is created automatically.</li>
+            <li>You can also load a .py file by <b>dragging and dropping</b> it onto the row.</li>
+            <li><b>Edit content…</b> lets you edit the script itself. Saving writes the file back.</li>
+            <li>When a file with the same name already exists, it is registered as <code>name-2.py</code> and so on.</li>
+        </ul>
+        <p class="note">You prepare the scripts yourself. Practical samples (clipboard review &amp; run, a URL menu, tidy-up, a timer) live in <code>docs/samples/</code> of the repository.</p>
+    </section>
+
+    <section id="switch">
+        <h2>When you change the type</h2>
+        <ul>
+            <li>The way to enter the content changes: a one-line field for Command, the simple editor for .desktop, a path display with a load button for Script.</li>
+            <li>The content you wrote is kept when you switch the type.</li>
+        </ul>
+    </section>
+
+    <section id="issues">
+        <h2>Known issues</h2>
+        <ol class="issues">
+            <li>
+                <b>When the language setting takes effect</b>
+                <p>After you change the language on the <b>Language</b> page, the timing differs by place.</p>
+                <table>
+                    <tr><th>Where</th><th>When it changes</th></tr>
+                    <tr><td>Language page itself</td><td>Right away</td></tr>
+                    <tr><td>Text and the type dropdown on each page</td><td>When you open the page after <b>Apply</b></td></tr>
+                    <tr><td>Left menu (Buttons, Backup, Language)</td><td>When you reopen the settings dialog</td></tr>
+                </table>
+                <p class="note">The <b>Keyboard Shortcuts</b> and <b>About</b> pages belong to Plasma itself and follow the OS language. With several instances of the widget, the left menu shows the language saved last.</p>
+            </li>
+        </ol>
+    </section>
+
+    <section id="report">
+        <h2>Reporting a problem</h2>
+        <p>Please report on GitHub Issues: <a href="https://github.com/minitips/wiz_kde_combt/issues">https://github.com/minitips/wiz_kde_combt/issues</a></p>
+        <p>These details help find the cause:</p>
+        <ul>
+            <li>Your KDE Plasma version (<code>plasmashell --version</code> prints it)</li>
+            <li>The widget version (for example 0.3.0)</li>
+            <li>The button type and content (hide anything you cannot share)</li>
+            <li>What happened (nothing happens, an error is shown, …) and the steps you took</li>
+        </ul>
+    </section>
+
+</main>
+
+<footer>
+    wiz Command Buttons &copy; minitips /
+    <a href="https://store.kde.org/p/2383452">KDE Store</a> /
+    <a href="https://github.com/minitips/wiz_kde_combt">GitHub</a>
+</footer>
+
+</body>
+</html>

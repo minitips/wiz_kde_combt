@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ヘルプ | wiz コマンドボタン</title>
+<link rel="stylesheet" href="help.css">
+</head>
+<body>
+
+<header class="top">
+    <div class="wrap">
+        <a class="site" href="index.html">wiz コマンドボタン</a>
+        <span class="lang"><span class="current">日本語</span> | <a href="en/help.html" hreflang="en" lang="en">English</a></span>
+    </div>
+</header>
+
+<main class="wrap">
+
+    <h1>ヘルプ</h1>
+    <p class="lead">ボタンの「種類」(プルダウン)の機能と使い方、既知の不具合と報告方法です。</p>
+    <p class="note">対象: wiz コマンドボタン 0.3.x / KDE Plasma 6。概要とインストールは<a href="index.html">トップページ</a>へ。</p>
+
+    <nav class="toc">
+        <a href="#choose">種類の選び方</a> ·
+        <a href="#command">コマンド</a> ·
+        <a href="#desktop">.desktop</a> ·
+        <a href="#script">スクリプト</a> ·
+        <a href="#issues">既知の不具合</a> ·
+        <a href="#report">不具合の報告</a>
+    </nav>
+
+    <section id="choose">
+        <h2>種類の選び方</h2>
+        <p>ウィジェットを右クリック →「設定」→「ボタン」で、各行の「種類」プルダウンから選びます。</p>
+        <table>
+            <tr><th>種類</th><th>起動方法</th><th>向いているもの</th></tr>
+            <tr><td>コマンド</td><td>書いた内容を bash で実行</td><td>アプリの起動や、パイプ・複数コマンドなどのシェルの処理</td></tr>
+            <tr><td>.desktop</td><td>.desktop の内容を kioclient で起動</td><td>既存のランチャーの定義をそのまま使う</td></tr>
+            <tr><td>スクリプト</td><td>管理フォルダの .py を Konsole の窓で実行</td><td>入力や待機のある対話型のスクリプト</td></tr>
+        </table>
+        <p class="note">以前の「ネイティブ実行」で登録したボタンは、自動的に <code>exec</code> を付けたコマンドになります。</p>
+    </section>
+
+    <section id="command">
+        <h2>コマンド</h2>
+        <p>書いた内容を bash で実行します。ターミナルで使う書き方(パイプ <code>|</code>、<code>&amp;&amp;</code>、リダイレクトなど)がそのまま使えます。</p>
+        <h3>書き方の例</h3>
+        <ul class="ex">
+            <li><code>notify-send "完了" "更新しました"</code> — 通知を表示する</li>
+            <li><code>dolphin &amp;</code> — ファイルマネージャーを開く</li>
+            <li><code>cd ~/Pictures &amp;&amp; ls -l &gt; list.txt</code> — 複数のコマンドを順に実行する</li>
+        </ul>
+        <div class="warn">
+            <p><b>注意:</b> アプリを起動するときは末尾に <code>&amp;</code> を付けます。付けないと、アプリが終了するまで実行が終わりません。</p>
+        </div>
+        <h3>インストール済みアプリを検索する(exec)</h3>
+        <p>行の虫眼鏡ボタンを押すと、インストール済みのアプリを名前・コマンドの一部で絞り込めます。選ぶと、そのアプリの起動コマンドに <code>exec</code> を付けたものが内容に入ります(名前が空欄なら、アプリ名も入ります)。</p>
+        <p class="note">例: 「dol」と入力 → 一覧から Dolphin を選ぶ → 内容に <code>exec dolphin</code> が入る</p>
+        <p>入ったコマンドはあとから編集できます。<code>exec アプリ名</code> には <code>&amp;</code> が付いていないので、アプリの終了を待たせたくないときは自分で付けてください。</p>
+    </section>
+
+    <section id="desktop">
+        <h2>.desktop</h2>
+        <p>内容を .desktop ファイルとして扱い、kioclient で起動します。<code>Exec=</code>・<code>Path=</code>・<code>Name=</code> などを、ランチャーと同じように解釈します。</p>
+        <h3>使い方</h3>
+        <p>種類を .desktop にすると「内容を編集…」ボタンが出ます。押して、簡易エディターに .desktop の内容を書きます(既存の .desktop ファイルの内容を貼り付けても構いません)。</p>
+<pre><code>[Desktop Entry]
+Type=Application
+Name=メモ
+Exec=kwrite</code></pre>
+        <p>名前を空欄にすると、<code>Name=</code> の値がボタンの表示名になります。</p>
+    </section>
+
+    <section id="script">
+        <h2>スクリプト</h2>
+        <p>Python スクリプト(.py)を、Konsole の窓の中で実行します。窓の中では入力を待てるので、「クリップボードを貼り付けて確認してから実行する」のような対話が作れます。窓を閉じれば実行も終わります。</p>
+        <h3>使い方</h3>
+        <ul>
+            <li>種類を「スクリプト」にして「読み込む…」から .py ファイルを選ぶと、管理フォルダ(<code>~/wiz_combt_scripts</code>)へコピーして登録します。フォルダが無ければ自動で作ります。</li>
+            <li>.py ファイルを行に<b>ドラッグ&amp;ドロップ</b>でも読み込めます。</li>
+            <li>「内容を編集…」でスクリプトの中身を編集できます。保存でファイルに書き戻ります。</li>
+            <li>同じ名前のファイルが既にあるときは <code>名前-2.py</code> のように番号を付けて登録します。</li>
+        </ul>
+        <p class="note">スクリプトの中身は自分で用意します。実用サンプル(クリップボードの確認実行・URL メニュー・整形・タイマー)はリポジトリの <code>docs/samples/</code> にあります。</p>
+    </section>
+
+    <section id="switch">
+        <h2>種類を切り替えたとき</h2>
+        <ul>
+            <li>内容の入力方法が変わります。コマンドは1行欄、.desktop は簡易エディター、スクリプトはパス表示+「読み込む…」ボタンです。</li>
+            <li>書いた内容は、種類を切り替えても消えません。</li>
+        </ul>
+    </section>
+
+    <section id="issues">
+        <h2>既知の不具合</h2>
+        <ol class="issues">
+            <li>
+                <b>言語設定の反映されるタイミング</b>
+                <p>設定の「言語」ページで言語を切り替えたとき、反映されるタイミングは場所によって異なります。</p>
+                <table>
+                    <tr><th>場所</th><th>反映されるタイミング</th></tr>
+                    <tr><td>言語ページ自身</td><td>選んだ直後</td></tr>
+                    <tr><td>各ページの文言・種類のプルダウン</td><td>「適用」後にページを開いたとき</td></tr>
+                    <tr><td>左メニュー(ボタン・バックアップ・言語)</td><td>設定ダイアログを開き直したとき</td></tr>
+                </table>
+                <p class="note">「キーボード ショートカット」「情報」のページは Plasma 側の画面のため、OS の言語に従います。ウィジェットを複数枚置いているときは、左メニューは最後に保存した言語で表示されます。</p>
+            </li>
+        </ol>
+    </section>
+
+    <section id="report">
+        <h2>不具合の報告</h2>
+        <p>GitHub Issues でお知らせください: <a href="https://github.com/minitips/wiz_kde_combt/issues">https://github.com/minitips/wiz_kde_combt/issues</a></p>
+        <p>次の情報があると原因を特定しやすくなります。</p>
+        <ul>
+            <li>KDE Plasma のバージョン(<code>plasmashell --version</code> で確認できます)</li>
+            <li>ウィジェットのバージョン(例: 0.3.0)</li>
+            <li>ボタンの種類と内容(公開したくない部分は隠して構いません)</li>
+            <li>起きたこと(何も起きない、エラーが表示される、など)と、操作の手順</li>
+        </ul>
+    </section>
+
+</main>
+
+<footer>
+    wiz コマンドボタン &copy; minitips /
+    <a href="https://store.kde.org/p/2383452">KDE Store</a> /
+    <a href="https://github.com/minitips/wiz_kde_combt">GitHub</a>
+</footer>
+
+</body>
+</html>
